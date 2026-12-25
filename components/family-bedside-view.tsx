@@ -221,8 +221,8 @@ export function FamilyBedsideView({
           </p>
           <h1 className="text-2xl font-bold text-[#0F172A]">Bed {bedNumber}</h1>
         </div>
-        <Badge variant="given" className="px-3 py-1 text-xs">
-          Doctor approved
+        <Badge variant={guides.length > 0 ? "given" : "prescribed"} className="px-3 py-1 text-xs">
+          {guides.length > 0 ? "Doctor approved" : "Pending review"}
         </Badge>
       </header>
 
