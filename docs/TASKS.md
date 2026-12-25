@@ -24,6 +24,13 @@ Done when: a question from a real phone appears on the nurse screen. (Code + bui
 ## Day 5, Dec 29: ship
 - [ ] Freeze features by noon, test on phone and desktop, README, demo video, submit by evening
 
+## Phase 0–3 Audit Remediation
+- [x] Added `supabase/migrations/0003_audit_hardening.sql` migration
+- [x] Adopted `sonner`, `react-hook-form`, `@hookform/resolvers`, `swr`, and `radix-ui` (`Tabs`, `Select`, `AlertDialog`)
+- [x] Removed `cn` helper
+- [x] Extracted shared helpers: `lib/api.ts`, `lib/sarvam/tts-cache.ts`, `components/use-audio-recorder.ts`
+- [x] 64 tests verified after Phase 3
+
 Cut order if late: vitals, voice notes, language switch, spoken nurse reply.
 Never cut: safety gate, escalation.
 

@@ -1,31 +1,23 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
-
-const idSchema = z.uuid();
+import { parseUuidParam, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-  if (session.role !== "doctor") {
-    return NextResponse.json({ error: "Only doctors can stop orders." }, { status: 403 });
-  }
+  const auth = await requireStaffRole(["doctor"], "Only doctors can stop orders.");
+  if (auth.error) return auth.error;
 
-  const { id } = await context.params;
-  if (!idSchema.safeParse(id).success) {
-    return NextResponse.json({ error: "Invalid order ID." }, { status: 400 });
-  }
+  const { id: rawId } = await context.params;
+  const parsedId = parseUuidParam(rawId, "order ID");
+  if (parsedId.error) return parsedId.error;
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("stop_order", { p_order: id });
+  const { error } = await supabase.rpc("stop_order", { p_order: parsedId.id });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return safeRpcErrorResponse(error, "Could not stop medication order.", "api/orders/stop");
   }
 
   return NextResponse.json({ ok: true });

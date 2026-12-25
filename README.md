@@ -13,7 +13,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Realtime-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%C2%B7%20Translate%20%C2%B7%20TTS%20%C2%B7%20LLM-0F6E6E?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%C2%B7%20Translate%20%C2%B7%20TTS%20%C2%B7%20LLM-0F3D6E?style=flat-square)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
 **Prototype — not for clinical use.** Built with invented patient data for the Sarvam Year-End Hackathon (Dec 2026).
@@ -88,7 +88,8 @@ flowchart LR
 - **AI (Sarvam AI via `sarvamai`):**
   - `saaras:v4` — speech-to-text dictation & family questions
   - `sarvam-105b` — structured order extraction
-  - `mayura:v1` — advice translation & back-translation check
+  - `mayura:v1` — free-text advice translation
+  - `sarvam-translate:v1` — formal safety-gate back-translation to English
   - `bulbul:v4-flash` — calm bedside audio synthesis
   - `sarvam-105b-conversations` — family question triage (points to approved lines only)
 - **Validation & Hosting:** Zod v4, `qrcode.react`, Vercel
@@ -217,7 +218,7 @@ Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (b
 npm run dev         # Start local development server
 npm run typecheck   # Run TypeScript compiler check
 npm run lint        # Run ESLint
-npm test            # Run unit tests (node --import tsx --test)
+npm test            # Run unit tests (node --import tsx --test; 64 tests verified after Phase 3)
 npm run build       # Production build
 npm run seed        # Idempotent Supabase seed
 npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage
@@ -247,11 +248,35 @@ preview builds fail during prerender with a Zod invalid_type error from `lib/env
 
 ---
 
+## API Routes
+
+14 route handlers under `app/api/`:
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/orders` | Create confirmed order (doctor) |
+| `POST /api/orders/extract` | Extract draft order from transcript (doctor) |
+| `POST /api/orders/[id]/dispense` | Mark prescribed order dispensed (dispensary) |
+| `POST /api/orders/[id]/stop` | Stop active order (doctor) |
+| `POST /api/doses/[id]/record` | Record dose `given` / `held` / `missed` (nurse) |
+| `POST /api/clinical-notes` | Save clinical/handoff note (nurse or doctor) |
+| `POST /api/instructions/draft` | Build templated, safety-checked guide + audio (doctor) |
+| `POST /api/instructions/publish` | Approve & publish safe guide (doctor) |
+| `POST /api/bedside-links` | Create/fetch family QR link (doctor) |
+| `POST /api/bedside-links/revoke` | Revoke active bedside link (doctor) |
+| `POST /api/sarvam/transcribe` | Transcribe staff dictation (doctor/nurse) |
+| `POST /api/questions/[id]/reply` | Reply to family question with back-translation (nurse or doctor) |
+| `POST /api/b/[token]/ask` | Public family audio question, triage & escalation |
+| `GET /api/b/[token]/replies` | Public family polling for nurse replies |
+
+See [`docs/SPEC.md`](docs/SPEC.md) for full request/response contracts and role checks.
+
 ## Documentation
 
 - [`docs/SPEC.md`](docs/SPEC.md) — Product spec, routes, API contracts, safety gate
 - [`docs/SARVAM.md`](docs/SARVAM.md) — Sarvam models, endpoints, limits, schemas
 - [`docs/TASKS.md`](docs/TASKS.md) — Day-by-day plan and acceptance checks
+- [`docs/TEMPLATE_REVIEW.md`](docs/TEMPLATE_REVIEW.md) — Native-speaker review ledger for fixed language templates
 - [`docs/IA_AND_PROGRESS.md`](docs/IA_AND_PROGRESS.md) — Information architecture and progress log
 - [`DESIGN.md`](DESIGN.md) — Visual tokens, contrast, typography, and UX writing rules
 

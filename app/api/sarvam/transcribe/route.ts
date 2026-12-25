@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/constants";
+import { requireStaffRole } from "@/lib/api";
+import { isSupportedLanguage } from "@/lib/constants";
 import { transcribeAudio } from "@/lib/sarvam/client";
 import {
   MAX_AUDIO_BYTES,
@@ -7,17 +8,14 @@ import {
   isAllowedAudioMime,
   transcribeMetaSchema,
 } from "@/lib/sarvam/order-extract";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
-
-function isSupportedLanguage(value: string): value is SupportedLanguage {
-  return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
-}
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
+  const auth = await requireStaffRole(
+    ["doctor", "nurse"],
+    "Only doctors or nurses can transcribe audio.",
+  );
+  if (auth.error) return auth.error;
 
   let formData: FormData;
   try {
@@ -69,12 +67,18 @@ export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
   const { data: patient, error: patientError } = await supabase
     .from("patients")
-    .select("id, language")
+    .select("id, language, status")
     .eq("id", parsedMeta.data.patientId)
     .single();
 
   if (patientError || !patient) {
     return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  }
+  if (patient.status !== "admitted") {
+    return NextResponse.json(
+      { error: "Transcription is only available for admitted patients." },
+      { status: 409 },
+    );
   }
 
   const { data: activeOrders } = await supabase

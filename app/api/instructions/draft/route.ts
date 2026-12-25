@@ -1,54 +1,27 @@
 import { NextResponse } from "next/server";
-import {
-  BEDSIDE_BUCKET,
-  LANGUAGE_LABELS,
-  SIGNED_URL_TTL_SECONDS,
-} from "@/lib/constants";
+import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { LANGUAGE_LABELS } from "@/lib/constants";
 import { isDemoMode } from "@/lib/env";
 import { draftInstructionSchema } from "@/lib/instructions";
 import { runSafetyGate, tamperFirstNumber } from "@/lib/safety-gate";
-import { synthesizeSpeechWav, translateTextChunked } from "@/lib/sarvam/client";
-import {
-  TTS_DEFAULT_PACE,
-  TTS_DEFAULT_VOICE,
-  TTS_MODEL,
-  computeTtsCacheKey,
-  ttsCachePath,
-} from "@/lib/sarvam/tts";
+import { translateTextChunked } from "@/lib/sarvam/client";
+import { getOrCreateTtsSignedUrl } from "@/lib/sarvam/tts-cache";
 import {
   hasNativeTemplate,
   renderFullSchedule,
   supportedTemplateLanguages,
 } from "@/lib/templates";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-  if (session.role !== "doctor") {
-    return NextResponse.json(
-      { error: "Only doctors can build bedside instructions." },
-      { status: 403 },
-    );
-  }
+  const auth = await requireStaffRole(
+    ["doctor"],
+    "Only doctors can build bedside instructions.",
+  );
+  if (auth.error) return auth.error;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-
-  const parsed = draftInstructionSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid instruction input." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, draftInstructionSchema);
+  if (parsed.error) return parsed.error;
 
   const { patientId, language, adviceEn, translationMode, demoTamper } = parsed.data;
 
@@ -66,15 +39,36 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
+  const { data: patient, error: patientError } = await supabase
+    .from("patients")
+    .select("id, status")
+    .eq("id", patientId)
+    .single();
+
+  if (patientError || !patient) {
+    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  }
+  if (patient.status !== "admitted") {
+    return NextResponse.json(
+      { error: "Instructions can only be drafted for admitted patients." },
+      { status: 409 },
+    );
+  }
+
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
-    .select("drug_name, dose, route, times, food, days")
+    .select("id, drug_name, dose, route, times, food, days, created_at")
     .eq("patient_id", patientId)
     .in("status", ["prescribed", "dispensed"])
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (ordersError) {
-    return NextResponse.json({ error: ordersError.message }, { status: 500 });
+    console.error("[api/instructions/draft] failed to load orders:", ordersError);
+    return NextResponse.json(
+      { error: "Failed to load active medication orders." },
+      { status: 500 },
+    );
   }
   if (!activeOrders || activeOrders.length === 0) {
     return NextResponse.json(
@@ -134,115 +128,51 @@ export async function POST(request: Request) {
     drugNames: activeOrders.map((o) => o.drug_name),
   });
 
-  const admin = createSupabaseAdminClient();
-
   // Blocked drafts can never be published, so do not spend Bulbul credits on them.
   let audioPath = "";
+  let audioUrl: string | null = null;
   let audioCacheHit = false;
 
   if (checks.ok) {
-    // Cache Bulbul TTS WAV in private bucket by SHA-256 of (model, voice, language, pace, text).
-    const audioHash = computeTtsCacheKey({
-      model: TTS_MODEL,
-      voice: TTS_DEFAULT_VOICE,
-      language,
-      pace: TTS_DEFAULT_PACE,
-      text: translated,
-    });
-    audioPath = ttsCachePath(audioHash);
-
-    const { data: existingList } = await admin.storage
-      .from(BEDSIDE_BUCKET)
-      .list("tts", { search: `${audioHash}.wav`, limit: 1 });
-
-    if (existingList && existingList.some((item) => item.name === `${audioHash}.wav`)) {
-      audioCacheHit = true;
-    } else {
-      try {
-        const wavBuffer = await synthesizeSpeechWav({
-          text: translated,
-          languageCode: language,
-          pace: TTS_DEFAULT_PACE,
-        });
-        const { error: uploadError } = await admin.storage
-          .from(BEDSIDE_BUCKET)
-          .upload(audioPath, wavBuffer, {
-            contentType: "audio/wav",
-            upsert: true,
-          });
-        if (uploadError) {
-          return NextResponse.json(
-            { error: `Could not store bedside audio: ${uploadError.message}` },
-            { status: 500 },
-          );
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "TTS failed.";
-        return NextResponse.json(
-          { error: `Sarvam TTS failed: ${message}. Draft not created.` },
-          { status: 502 },
-        );
-      }
-    }
-  }
-
-  // Retry on unique(patient_id, language, version) races from concurrent drafts.
-  const MAX_VERSION_RETRIES = 3;
-  let inserted: { id: string; version: number; status: string } | null = null;
-  let insertError: { message: string; code?: string } | null = null;
-
-  for (let attempt = 0; attempt < MAX_VERSION_RETRIES; attempt += 1) {
-    const { data: latestRow } = await admin
-      .from("bedside_instructions")
-      .select("version")
-      .eq("patient_id", patientId)
-      .eq("language", language)
-      .order("version", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const nextVersion = (latestRow?.version ?? 0) + 1;
-
-    const result = await admin
-      .from("bedside_instructions")
-      .insert({
-        patient_id: patientId,
-        version: nextVersion,
+    try {
+      const tts = await getOrCreateTtsSignedUrl({
+        text: translated,
         language,
-        source_en: sourceEn,
-        translated,
-        back_translation: backTranslation,
-        checks,
-        audio_path: audioPath,
-        status: "draft",
-      })
-      .select("id, version, status")
-      .single();
-
-    if (!result.error && result.data) {
-      inserted = result.data;
-      insertError = null;
-      break;
-    }
-
-    insertError = result.error;
-    if (result.error?.code !== "23505") {
-      break;
+      });
+      audioPath = tts.storagePath;
+      audioUrl = tts.signedUrl;
+      audioCacheHit = tts.cached;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "TTS failed.";
+      return NextResponse.json(
+        { error: `Sarvam TTS failed: ${message}. Draft not created.` },
+        { status: 502 },
+      );
     }
   }
 
-  if (insertError || !inserted) {
+  const { data: rows, error: rpcError } = await supabase.rpc(
+    "save_instruction_draft",
+    {
+      p_patient: patientId,
+      p_language: language,
+      p_source_en: sourceEn,
+      p_translated: translated,
+      p_back_translation: backTranslation,
+      p_checks: checks,
+      p_audio_path: audioPath,
+    },
+  );
+
+  const inserted = Array.isArray(rows) ? rows[0] : rows;
+
+  if (rpcError || !inserted) {
+    console.error("[api/instructions/draft] save_instruction_draft RPC failed:", rpcError);
     return NextResponse.json(
-      { error: insertError?.message ?? "Failed to save instruction draft." },
+      { error: "Failed to save instruction draft." },
       { status: 500 },
     );
   }
-
-  const { data: signed } = audioPath
-    ? await admin.storage
-        .from(BEDSIDE_BUCKET)
-        .createSignedUrl(audioPath, SIGNED_URL_TTL_SECONDS)
-    : { data: null };
 
   return NextResponse.json(
     {
@@ -252,7 +182,7 @@ export async function POST(request: Request) {
       sourceEn,
       translated,
       backTranslation,
-      audioUrl: signed?.signedUrl ?? null,
+      audioUrl,
       checks,
       status: inserted.status,
       audioCacheHit,

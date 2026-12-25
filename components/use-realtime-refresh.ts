@@ -4,22 +4,28 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type RealtimeTable =
+export type RealtimeTable =
   | "medication_orders"
   | "dose_events"
   | "clinical_notes"
   | "questions"
   | "bedside_instructions";
 
-export function useRealtimeRefresh(tables: RealtimeTable[], channelName: string): boolean {
+export type RealtimeStatus = "connecting" | "connected" | "error";
+
+export function useRealtimeStatus(
+  tables: readonly RealtimeTable[],
+  channelName: string,
+): RealtimeStatus {
   const router = useRouter();
-  const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const tableKey = tables.join(",");
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
     const list = tableKey.split(",").filter(Boolean) as RealtimeTable[];
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let active = true;
 
     const triggerRefresh = () => {
       if (timer) clearTimeout(timer);
@@ -37,15 +43,32 @@ export function useRealtimeRefresh(tables: RealtimeTable[], channelName: string)
       );
     }
 
-    channel.subscribe((status) => {
-      setConnected(status === "SUBSCRIBED");
+    channel.subscribe((channelStatus) => {
+      if (!active) return;
+      if (channelStatus === "SUBSCRIBED") {
+        setStatus("connected");
+      } else if (
+        channelStatus === "CHANNEL_ERROR" ||
+        channelStatus === "TIMED_OUT" ||
+        channelStatus === "CLOSED"
+      ) {
+        setStatus("error");
+      }
     });
 
     return () => {
+      active = false;
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, [channelName, router, tableKey]);
 
-  return connected;
+  return status;
+}
+
+export function useRealtimeRefresh(
+  tables: readonly RealtimeTable[],
+  channelName: string,
+): boolean {
+  return useRealtimeStatus(tables, channelName) === "connected";
 }

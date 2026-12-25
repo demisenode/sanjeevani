@@ -1,5 +1,7 @@
 {
-  "name": "Sanjeevani logo",
+  "name": "Sanjeevani",
+  "short_name": "Sanjeevani",
+  "start_url": "/",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,6 +21,6 @@
     }
   ],
   "theme_color": "#0F3D6E",
-  "background_color": "#0F3D6E",
+  "background_color": "#EEF2F6",
   "display": "standalone"
 }
