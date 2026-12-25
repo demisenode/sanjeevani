@@ -227,6 +227,39 @@ test("runSafetyGate blocks AM/PM drift against 24-hour confirmed times", () => {
   assert.equal(result.ok, false);
 });
 
+test("runSafetyGate accepts redundant PM/AM on consistent 24-hour times but blocks contradictions", () => {
+  const consistent = runSafetyGate({
+    sourceEn:
+      "Give Paracetamol 500mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.\n" +
+      "Give Benadryl 100ml by mouth after food at 08:00 in the morning, 14:00 in the afternoon, 20:00 at night for 5 days.\n" +
+      "Give Citrazine 1 pill by mouth with or without food at 08:00 in the morning, 14:00 in the afternoon, 20:00 at night for 2 days.",
+    backTranslation:
+      "Paracetamol 500mg orally, after meals, at 08:00 AM and 20:00 PM for 5 days.\n" +
+      "Benadryl 100ml orally, after meals, at 08:00 AM, 14:00 PM, and 20:00 PM for 5 days.\n" +
+      "Citrazine 1 pill orally, with or without food, at 08:00 AM, 14:00 PM, and 20:00 PM for 2 days.",
+    drugNames: ["Paracetamol", "Benadryl", "Citrazine"],
+  });
+  assert.equal(consistent.ok, true);
+  assert.deepEqual(consistent.timeMismatches, []);
+
+  const midnightConsistent = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg at 00:00.",
+    backTranslation: "Give Paracetamol 500 mg at 00:00 AM.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(midnightConsistent.ok, true);
+
+  for (const badTime of ["14:00 AM", "20:00 AM", "00:00 PM"]) {
+    const [base] = badTime.split(" ");
+    const contradiction = runSafetyGate({
+      sourceEn: `Give Paracetamol 500 mg at ${base}.`,
+      backTranslation: `Give Paracetamol 500 mg at ${badTime}.`,
+      drugNames: ["Paracetamol"],
+    });
+    assert.equal(contradiction.ok, false, `expected contradiction ${badTime} to be blocked`);
+  }
+});
+
 test("runSafetyGate normalizes thousands separators, simple fractions, and compound number words", () => {
   const comma = runSafetyGate({
     sourceEn: "Give Calcium 1000 mg after food.",

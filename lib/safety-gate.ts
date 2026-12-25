@@ -186,9 +186,16 @@ function extractClockTimes24h(text: string): string[] {
     const suffix = match[3]?.toLowerCase();
     if (Number.isNaN(hour) || Number.isNaN(minute) || minute > 59) continue;
     if (suffix === "am" || suffix === "pm") {
-      if (hour < 1 || hour > 12) continue;
-      if (suffix === "am" && hour === 12) hour = 0;
-      else if (suffix === "pm" && hour !== 12) hour += 12;
+      if (hour >= 1 && hour <= 12) {
+        if (suffix === "am" && hour === 12) hour = 0;
+        else if (suffix === "pm" && hour !== 12) hour += 12;
+      } else if (hour >= 13 && hour <= 23 && suffix === "pm") {
+        // Translator may emit redundant PM on 24-hour afternoon/night times (e.g. "20:00 PM").
+      } else if (hour === 0 && suffix === "am") {
+        // Redundant AM on 00:xx midnight.
+      } else {
+        continue;
+      }
     } else if (hour > 23) {
       continue;
     }
