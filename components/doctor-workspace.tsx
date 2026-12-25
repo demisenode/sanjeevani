@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InstructionBuilder } from "@/components/instruction-builder";
+import { QrBedsidePanel } from "@/components/qr-bedside-panel";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import {
   VoiceOrderDictation,
@@ -658,6 +659,12 @@ export function DoctorWorkspace({
               preferredLanguage={selectedPatient.language}
               activeOrderCount={activeOrders.length}
               demoMode={demoMode}
+            />
+
+            <QrBedsidePanel
+              key={`qr-${selectedPatient.id}`}
+              patientId={selectedPatient.id}
+              bedNumber={selectedPatient.bed_number}
             />
           </div>
         ) : null}

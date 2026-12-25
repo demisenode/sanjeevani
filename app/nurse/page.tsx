@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { NurseQuestionsInbox, type InboxQuestion } from "@/components/nurse-questions-inbox";
 import { NurseWorkspace, type NurseDose } from "@/components/nurse-workspace";
 import { StaffShell } from "@/components/staff-shell";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
@@ -8,7 +9,7 @@ export default async function NursePage() {
   if (!session || session.role !== "nurse") redirect("/login");
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: patients }, { data: doseRows }] = await Promise.all([
+  const [{ data: patients }, { data: doseRows }, { data: questionRows }] = await Promise.all([
     supabase
       .from("patients")
       .select("id, bed_number, full_name, allergies, language")
@@ -21,7 +22,23 @@ export default async function NursePage() {
       )
       .neq("status", "cancelled")
       .order("due_at", { ascending: true }),
+    supabase
+      .from("questions")
+      .select(
+        "id, patient_id, language, original_text, english_text, urgent, status, reply_en, reply_translated, reply_back_translation, created_at, replied_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
+
+  const bedByPatientId = new Map<string, string>(
+    (patients ?? []).map((p) => [p.id, p.bed_number]),
+  );
+
+  const questions: InboxQuestion[] = (questionRows ?? []).map((q) => ({
+    ...q,
+    bed_number: bedByPatientId.get(q.patient_id) ?? "—",
+  }));
 
   const doses: NurseDose[] = (doseRows ?? [])
     .map((row) => {
@@ -48,7 +65,10 @@ export default async function NursePage() {
 
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
-      <NurseWorkspace patients={patients ?? []} doses={doses} />
+      <div className="space-y-6">
+        <NurseWorkspace patients={patients ?? []} doses={doses} />
+        <NurseQuestionsInbox questions={questions} />
+      </div>
     </StaffShell>
   );
 }
