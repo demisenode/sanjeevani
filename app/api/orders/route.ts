@@ -1,30 +1,17 @@
 import { NextResponse } from "next/server";
+import { parseJsonBody, requireStaffRole } from "@/lib/api";
 import { createOrderSchema, findOrderWarnings } from "@/lib/orders";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-  if (session.role !== "doctor") {
-    return NextResponse.json({ error: "Only doctors can create orders." }, { status: 403 });
-  }
+  const auth = await requireStaffRole(
+    ["doctor"],
+    "Only doctors can create orders.",
+  );
+  if (auth.error) return auth.error;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-
-  const parsed = createOrderSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid order input." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, createOrderSchema);
+  if (parsed.error) return parsed.error;
 
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
@@ -52,7 +39,11 @@ export async function POST(request: Request) {
     .in("status", ["prescribed", "dispensed"]);
 
   if (ordersError) {
-    return NextResponse.json({ error: ordersError.message }, { status: 500 });
+    console.error("[api/orders] failed to load active orders:", ordersError);
+    return NextResponse.json(
+      { error: "Failed to check existing medication orders." },
+      { status: 500 },
+    );
   }
 
   const warnings = findOrderWarnings(

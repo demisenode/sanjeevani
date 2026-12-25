@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[#DCE5E4] bg-white text-[#102A2E] shadow-xs",
+        "rounded-2xl border border-[#CBD5E1] bg-white text-[#0F172A] shadow-xs",
         className,
       )}
       {...props}
@@ -30,7 +30,7 @@ export function CardDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-sm text-[#4A6467]", className)} {...props} />;
+  return <p className={cn("text-sm text-[#475569]", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

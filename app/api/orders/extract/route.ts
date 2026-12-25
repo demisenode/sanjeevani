@@ -1,34 +1,21 @@
 import { NextResponse } from "next/server";
+import { parseJsonBody, requireStaffRole } from "@/lib/api";
 import { extractOrderDraft } from "@/lib/sarvam/client";
 import {
   expandFrequencyDefaults,
   extractRequestSchema,
 } from "@/lib/sarvam/order-extract";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-  if (session.role !== "doctor") {
-    return NextResponse.json({ error: "Only doctors can extract order drafts." }, { status: 403 });
-  }
+  const auth = await requireStaffRole(
+    ["doctor"],
+    "Only doctors can extract order drafts.",
+  );
+  if (auth.error) return auth.error;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-
-  const parsed = extractRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid extraction input." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, extractRequestSchema);
+  if (parsed.error) return parsed.error;
 
   const supabase = await createSupabaseServerClient();
   const { data: patient, error: patientError } = await supabase

@@ -120,6 +120,28 @@ test("draftSourceMatchesActiveOrders detects order changes after draft", () => {
   assert.equal(draftSourceMatchesActiveOrders(schedule, []), false);
 });
 
+test("draftSourceMatchesActiveOrders tie-breaks deterministically by id when created_at matches", () => {
+  const orderA = {
+    ...sampleOrder,
+    id: "00000000-0000-4000-8000-00000000000a",
+    created_at: "2026-01-01T10:00:00.000Z",
+    drug_name: "Amoxicillin",
+  };
+  const orderB = {
+    ...sampleOrder,
+    id: "00000000-0000-4000-8000-00000000000b",
+    created_at: "2026-01-01T10:00:00.000Z",
+    drug_name: "Paracetamol",
+  };
+  const canonicalSource = [
+    "Give Amoxicillin 500 mg by mouth after food at 08:00, 20:00 for 5 days.",
+    "Give Paracetamol 500 mg by mouth after food at 08:00, 20:00 for 5 days.",
+  ].join("\n");
+
+  assert.equal(draftSourceMatchesActiveOrders(canonicalSource, [orderA, orderB]), true);
+  assert.equal(draftSourceMatchesActiveOrders(canonicalSource, [orderB, orderA]), true);
+});
+
 test("TTS cache key is deterministic and sensitive to every input", () => {
   const base = {
     model: TTS_MODEL,

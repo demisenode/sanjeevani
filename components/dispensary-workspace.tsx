@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   AlertOctagon,
   CheckCircle2,
@@ -76,10 +77,13 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
     [orders, normalizedQuery],
   );
 
-  async function handleDispense(order: DispensaryOrder) {
+  async function handleDispense(order: DispensaryOrder, event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     const collectorName = (collectors[order.id] ?? "").trim();
     if (!collectorName) {
-      setError(`Enter collector name before handing over ${order.drug_name} for Bed ${order.bed_number}.`);
+      const msg = `Enter collector name before handing over ${order.drug_name} for Bed ${order.bed_number}.`;
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -95,7 +99,9 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
 
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
-        setError(payload.error ?? "Could not mark order dispensed.");
+        const msg = payload.error ?? "Could not mark order dispensed.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -104,12 +110,14 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         delete next[order.id];
         return next;
       });
-      setSuccess(
-        `Dispensed ${order.drug_name} ${order.dose} for Bed ${order.bed_number} (collected by ${collectorName}).`,
-      );
+      const msg = `Dispensed ${order.drug_name} ${order.dose} for Bed ${order.bed_number} (collected by ${collectorName}).`;
+      setSuccess(msg);
+      toast.success(msg);
       router.refresh();
     } catch {
-      setError("Network error while marking order dispensed.");
+      const msg = "Network error while marking order dispensed.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmittingId(null);
     }
@@ -119,8 +127,8 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dispensary counter</h1>
-          <p className="mt-1 text-sm text-[#4A6467]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Dispensary counter</h1>
+          <p className="mt-1 text-sm text-[#475569]">
             Search by bed or UHID, verify collector name, and hand over prescribed medicines.
           </p>
         </div>
@@ -138,7 +146,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
 
       <div className="relative max-w-md">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#4A6467]"
+          className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#475569]"
           aria-hidden="true"
         />
         <Input
@@ -146,7 +154,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search bed number (e.g. 102) or UHID..."
-          className="h-12 rounded-xl border-[#DCE5E4] bg-white pl-11 text-base"
+          className="h-12 rounded-xl border-[#CBD5E1] bg-white pl-11 text-base text-[#0F172A]"
           aria-label="Search pending orders by bed number or UHID"
         />
       </div>
@@ -164,7 +172,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         </Alert>
       ) : null}
 
-      <Card className="border-[#DCE5E4]">
+      <Card className="border-[#CBD5E1]">
         <CardHeader>
           <CardTitle className="text-lg">Pending prescriptions</CardTitle>
           <CardDescription>
@@ -177,7 +185,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
               {pendingOrders.map((order) => (
                 <li
                   key={order.id}
-                  className="flex flex-col gap-4 rounded-xl border border-[#DCE5E4] bg-white p-4 lg:flex-row lg:items-center"
+                  className="flex flex-col gap-4 rounded-xl border border-[#CBD5E1] bg-white p-4 lg:flex-row lg:items-center"
                 >
                   <div className="flex h-20 w-24 shrink-0 flex-col items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
                     <span className="text-2xl font-bold leading-none">{order.bed_number}</span>
@@ -188,13 +196,13 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-lg font-bold text-[#102A2E]">
+                    <p className="text-lg font-bold text-[#0F172A]">
                       {order.drug_name} {order.dose}
                     </p>
-                    <p className="text-sm font-semibold text-[#102A2E]">
+                    <p className="text-sm font-semibold text-[#0F172A]">
                       Hand over {order.days * order.times.length} dose(s)
                     </p>
-                    <p className="text-sm text-[#4A6467]">
+                    <p className="text-sm text-[#475569]">
                       {order.route} · {order.times.join(", ")} · {formatFoodTiming(order.food)} ·{" "}
                       {order.days} day(s) · UHID {order.uhid}
                     </p>
@@ -208,7 +216,10 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
                     ) : null}
                   </div>
 
-                  <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:items-end">
+                  <form
+                    onSubmit={(e) => void handleDispense(order, e)}
+                    className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:items-end"
+                  >
                     <div className="flex-1 space-y-1 lg:w-52">
                       <Label htmlFor={`collector-${order.id}`} className="text-xs font-semibold">
                         Collector name
@@ -216,7 +227,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
                       <Input
                         id={`collector-${order.id}`}
                         placeholder="e.g. Ward boy Ravi"
-                        className="h-12 text-base"
+                        className="h-12 border-[#CBD5E1] text-base"
                         value={collectors[order.id] ?? ""}
                         onChange={(e) =>
                           setCollectors((prev) => ({ ...prev, [order.id]: e.target.value }))
@@ -224,20 +235,19 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
                       />
                     </div>
                     <Button
-                      type="button"
-                      className="h-12 rounded-xl bg-[#1E40AF] px-5 text-sm font-semibold text-white hover:bg-[#1E3A8A]"
+                      type="submit"
+                      className="h-12 rounded-xl bg-[#0B5CAD] px-5 text-sm font-semibold text-white hover:bg-[#084785]"
                       disabled={submittingId === order.id}
-                      onClick={() => void handleDispense(order)}
                     >
                       <Pill className="mr-1.5 h-4 w-4" aria-hidden="true" />
                       {submittingId === order.id ? "Saving..." : "Mark dispensed"}
                     </Button>
-                  </div>
+                  </form>
                 </li>
               ))}
             </ul>
           ) : (
-            <Alert className="border-[#DCE5E4] bg-[#F7F9F8]">
+            <Alert className="border-[#CBD5E1] bg-[#E8F1FA]">
               <AlertTitle>No matching pending orders</AlertTitle>
               <AlertDescription>
                 {normalizedQuery
@@ -249,7 +259,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         </CardContent>
       </Card>
 
-      <Card className="border-[#DCE5E4]">
+      <Card className="border-[#CBD5E1]">
         <CardHeader>
           <CardTitle className="text-lg">Recently dispensed</CardTitle>
           <CardDescription>Handed over to ward staff for bedside administration.</CardDescription>
@@ -260,13 +270,13 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
               {dispensedOrders.map((order) => (
                 <li
                   key={order.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE5E4] bg-white px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3"
                 >
                   <div>
-                    <p className="text-sm font-bold text-[#102A2E]">
+                    <p className="text-sm font-bold text-[#0F172A]">
                       Bed {order.bed_number} — {order.drug_name} {order.dose}
                     </p>
-                    <p className="text-xs text-[#4A6467]">
+                    <p className="text-xs text-[#475569]">
                       UHID {order.uhid} · Collected by {order.collected_by_name ?? "—"}
                       {order.dispensed_at ? ` · ${formatDateTimeIST(order.dispensed_at)} IST` : ""}
                     </p>
@@ -279,7 +289,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-[#4A6467]">No dispensed orders recorded yet.</p>
+            <p className="text-sm text-[#475569]">No dispensed orders recorded yet.</p>
           )}
         </CardContent>
       </Card>

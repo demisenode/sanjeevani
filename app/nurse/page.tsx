@@ -6,12 +6,17 @@ import { StaffShell } from "@/components/staff-shell";
 import { roleHomePath } from "@/lib/auth";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
+function getDoseWindowStartIso(): string {
+  return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export default async function NursePage() {
   const session = await getStaffSession();
   if (!session) redirect("/login");
   if (session.role !== "nurse") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();
+  const doseWindowStart = getDoseWindowStartIso();
   const [
     { data: patients },
     { data: doseRows },
@@ -30,7 +35,9 @@ export default async function NursePage() {
         "id, order_id, due_at, status, reason, recorded_at, medication_orders(patient_id, drug_name, dose, route, food, status)",
       )
       .neq("status", "cancelled")
-      .order("due_at", { ascending: true }),
+      .gte("due_at", doseWindowStart)
+      .order("due_at", { ascending: true })
+      .limit(300),
     supabase
       .from("questions")
       .select(

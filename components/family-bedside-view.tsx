@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Tabs } from "radix-ui";
+import { toast } from "sonner";
+import useSWR from "swr";
 import {
   AlertOctagon,
   Loader2,
@@ -16,7 +19,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
+import { useAudioRecorder } from "@/components/use-audio-recorder";
+import {
+  APP_NAME,
+  LANGUAGE_LABELS,
+  isSupportedLanguage,
+  type SupportedLanguage,
+} from "@/lib/constants";
 import type { FamilyApprovedGuide } from "@/lib/family-guides";
 import { MAX_RECORDING_SECONDS } from "@/lib/sarvam/order-extract";
 import { cn } from "@/lib/utils";
@@ -47,6 +56,19 @@ interface PolledQuestion {
   repliedAt: string | null;
 }
 
+interface RepliesResponse {
+  questions?: PolledQuestion[];
+  guides?: FamilyApprovedGuide[];
+}
+
+async function fetchReplies(url: string): Promise<RepliesResponse> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error("Failed to load replies");
+  }
+  return (await res.json()) as RepliesResponse;
+}
+
 interface FamilyBedsideViewProps {
   token: string;
   bedNumber: string;
@@ -69,23 +91,35 @@ export function FamilyBedsideView({
     initialGuides[0]?.language ?? "hi-IN",
   );
   const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [audioErrorState, setAudioErrorState] = useState<{ key: string; message: string } | null>(null);
   const [questionText, setQuestionText] = useState("");
   const [asking, setAsking] = useState(false);
-  const [recording, setRecording] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [instantAnswer, setInstantAnswer] = useState<{
     text: string;
+    language: string | null;
     audioUrl: string | null;
   } | null>(null);
   const [urgentBanner, setUrgentBanner] = useState<string | null>(null);
   const [escalatedNote, setEscalatedNote] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<PolledQuestion[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<number | null>(null);
+
+  const { data: repliesData, mutate: mutateReplies } = useSWR<RepliesResponse>(
+    `/api/b/${encodeURIComponent(token)}/replies`,
+    fetchReplies,
+    {
+      refreshInterval: 5000,
+      refreshWhenHidden: false,
+      revalidateOnFocus: true,
+      onSuccess: (data) => {
+        if (data.guides) {
+          setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
+        }
+      },
+    },
+  );
+  const questions = repliesData?.questions ?? [];
 
   const activeGuide =
     guides.find((g) => g.language === selectedLang) ?? guides[0] ?? null;
@@ -96,6 +130,10 @@ export function FamilyBedsideView({
     : "";
   // Playback state is tied to the guide it started on, so a refreshed/revoked guide resets play.
   const playing = playingKey !== null && playingKey === activeGuideKey;
+  const audioError =
+    audioErrorState !== null && audioErrorState.key === activeGuideKey
+      ? audioErrorState.message
+      : null;
 
   useEffect(() => {
     const el = audioRef.current;
@@ -105,50 +143,21 @@ export function FamilyBedsideView({
     }
   }, [activeGuideKey]);
 
-  useEffect(() => {
-    let active = true;
-    const fetchReplies = async () => {
-      try {
-        const res = await fetch(`/api/b/${encodeURIComponent(token)}/replies`, {
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          questions?: PolledQuestion[];
-          guides?: FamilyApprovedGuide[];
-        };
-        if (!active) return;
-        if (data.questions) {
-          setQuestions(data.questions);
-        }
-        if (data.guides) {
-          setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
-        }
-      } catch {
-        // Silent retry on next 5s poll.
-      }
-    };
-    void fetchReplies();
-    const id = window.setInterval(() => void fetchReplies(), 5000);
-    return () => {
-      active = false;
-      window.clearInterval(id);
-    };
-  }, [token]);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearInterval(timerRef.current);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-
   function togglePlay() {
     const el = audioRef.current;
     if (!el) return;
     if (el.paused) {
-      void el.play();
+      setAudioErrorState(null);
       setPlayingKey(activeGuideKey);
+      el.play().catch(() => {
+        const message = "Could not play audio. Tap again or read the schedule below.";
+        setPlayingKey(null);
+        setAudioErrorState({
+          key: activeGuideKey,
+          message,
+        });
+        toast.error(message);
+      });
     } else {
       el.pause();
       setPlayingKey(null);
@@ -163,6 +172,7 @@ export function FamilyBedsideView({
       el.currentTime = 0;
     }
     setPlayingKey(null);
+    setAudioErrorState(null);
     setSelectedLang(language);
   }
 
@@ -183,76 +193,75 @@ export function FamilyBedsideView({
         kind?: "answer" | "escalated";
         urgent?: boolean;
         text?: string;
+        language?: string | null;
         audioUrl?: string | null;
         message?: string;
         error?: string;
       };
       if (!response.ok) {
-        setAskError(data.error ?? "Could not send question. Please call the nurse.");
+        const message = data.error ?? "Could not send question. Please call the nurse.";
+        setAskError(message);
+        toast.error(message);
         return;
       }
       if (data.kind === "answer" && data.text) {
-        setInstantAnswer({ text: data.text, audioUrl: data.audioUrl ?? null });
+        setInstantAnswer({
+          text: data.text,
+          language: data.language ?? null,
+          audioUrl: data.audioUrl ?? null,
+        });
       } else if (data.urgent) {
         setUrgentBanner(data.message ?? "Call the nurse now");
       } else {
         setEscalatedNote(data.message ?? "Sent to the ward nurse. Reply will appear here.");
       }
       setQuestionText("");
+      void mutateReplies();
     } catch {
-      setAskError("Network error. Please call the ward nurse directly.");
+      const message = "Network error. Please call the ward nurse directly.";
+      setAskError(message);
+      toast.error(message);
     } finally {
       setAsking(false);
     }
   }
 
-  async function startVoiceQuestion() {
-    setAskError(null);
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setAskError("Microphone unavailable. Type your question below.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
-        MediaRecorder.isTypeSupported(t),
-      );
-      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      recorderRef.current = recorder;
-      chunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      recorder.onstop = () => {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
-        stream.getTracks().forEach((t) => t.stop());
-        setRecording(false);
-        const type = recorder.mimeType || mime || "audio/webm";
-        const ext = type.includes("mp4") ? "mp4" : "webm";
-        const blob = new Blob(chunksRef.current, { type });
-        const formData = new FormData();
-        formData.append("audio", new File([blob], `question.${ext}`, { type }));
-        formData.append("language", activeLanguage);
-        void submitAskPayload(formData, false);
-      };
-      recorder.start();
-      setRecording(true);
-      timerRef.current = window.setTimeout(() => {
-        if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
-      }, MAX_RECORDING_SECONDS * 1000);
-    } catch {
-      setAskError("Allow mic permission or type your question below.");
-    }
+  function handleTypedSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (asking || recording || !questionText.trim()) return;
+    void submitAskPayload(
+      JSON.stringify({ text: questionText, language: activeLanguage }),
+      true,
+    );
   }
 
-  function stopVoiceQuestion() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
-    }
+  const {
+    recording,
+    start: startRecorder,
+    stop: stopVoiceQuestion,
+  } = useAudioRecorder({
+    maxSeconds: MAX_RECORDING_SECONDS,
+    unsupportedMessage: "Microphone unavailable. Type your question below.",
+    permissionErrorMessage: "Allow mic permission or type your question below.",
+    emptyRecordingMessage: "No audio was captured. Try again or type your question below.",
+    onComplete: ({ blob, mimeType, extension }) => {
+      const formData = new FormData();
+      formData.append(
+        "audio",
+        new File([blob], `question.${extension}`, { type: mimeType }),
+      );
+      formData.append("language", activeLanguage);
+      void submitAskPayload(formData, false);
+    },
+    onError: (message) => {
+      setAskError(message);
+      toast.error(message);
+    },
+  });
+
+  function startVoiceQuestion() {
+    setAskError(null);
+    void startRecorder();
   }
 
   return (
@@ -260,7 +269,7 @@ export function FamilyBedsideView({
       <header className="flex items-center justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
-            Sanjeevani Bedside Guide
+            {APP_NAME} Bedside Guide
           </p>
           <h1 className="text-2xl font-bold text-[#0F172A]">Bed {bedNumber}</h1>
         </div>
@@ -270,48 +279,41 @@ export function FamilyBedsideView({
       </header>
 
       {guides.length > 0 ? (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Approved languages">
-          {FIXED_PILL_ORDER.filter((pill) =>
-            guides.some((g) => g.language === pill.code),
-          ).map((pill) => (
-            <button
-              key={pill.code}
-              type="button"
-              role="tab"
-              aria-selected={activeLanguage === pill.code}
-              disabled={recording}
-              onClick={() => switchLanguage(pill.code)}
-              className={cn(
-                "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                activeLanguage === pill.code
-                  ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
-                  : "border-[#CBD5E1] bg-white text-[#0F172A]",
-              )}
-            >
-              {pill.label}
-            </button>
-          ))}
-          {guides
-            .filter((g) => !FIXED_PILL_ORDER.some((p) => p.code === g.language))
-            .map((g) => (
-              <button
-                key={g.language}
-                type="button"
-                role="tab"
-                aria-selected={activeLanguage === g.language}
+        <Tabs.Root
+          value={activeLanguage}
+          onValueChange={(value) => {
+            if (isSupportedLanguage(value)) {
+              switchLanguage(value);
+            }
+          }}
+        >
+          <Tabs.List className="flex flex-wrap gap-2" aria-label="Approved languages">
+            {FIXED_PILL_ORDER.filter((pill) =>
+              guides.some((g) => g.language === pill.code),
+            ).map((pill) => (
+              <Tabs.Trigger
+                key={pill.code}
+                value={pill.code}
                 disabled={recording}
-                onClick={() => switchLanguage(g.language)}
-                className={cn(
-                  "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                  activeLanguage === g.language
-                    ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
-                    : "border-[#CBD5E1] bg-white text-[#0F172A]",
-                )}
+                className="min-h-[48px] rounded-full border border-[#CBD5E1] bg-white px-5 text-base font-semibold text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CAD] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=active]:border-[#0B5CAD] data-[state=active]:bg-[#0B5CAD] data-[state=active]:text-white"
               >
-                {LANGUAGE_LABELS[g.language]}
-              </button>
+                {pill.label}
+              </Tabs.Trigger>
             ))}
-        </div>
+            {guides
+              .filter((g) => !FIXED_PILL_ORDER.some((p) => p.code === g.language))
+              .map((g) => (
+                <Tabs.Trigger
+                  key={g.language}
+                  value={g.language}
+                  disabled={recording}
+                  className="min-h-[48px] rounded-full border border-[#CBD5E1] bg-white px-5 text-base font-semibold text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CAD] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=active]:border-[#0B5CAD] data-[state=active]:bg-[#0B5CAD] data-[state=active]:text-white"
+                >
+                  {LANGUAGE_LABELS[g.language]}
+                </Tabs.Trigger>
+              ))}
+          </Tabs.List>
+        </Tabs.Root>
       ) : null}
 
       {urgentBanner ? (
@@ -344,6 +346,11 @@ export function FamilyBedsideView({
               <p className="text-lg font-bold">
                 {playing ? "Playing schedule..." : "Tap to listen"}
               </p>
+              {audioError ? (
+                <p className="text-xs font-medium text-[#FEE2E2]" role="alert">
+                  {audioError}
+                </p>
+              ) : null}
               {activeGuide.audioUrl ? (
                 <audio
                   key={activeGuide.language}
@@ -393,7 +400,16 @@ export function FamilyBedsideView({
       {instantAnswer ? (
         <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">
           <Volume2 className="h-5 w-5 text-[#065F46]" aria-hidden="true" />
-          <AlertTitle className="font-bold text-[#065F46]">From approved instructions</AlertTitle>
+          <AlertTitle className="flex flex-wrap items-center gap-2 font-bold text-[#065F46]">
+            <span>From approved instructions</span>
+            {instantAnswer.language && instantAnswer.language !== activeLanguage ? (
+              <Badge variant="neutral" className="border-[#047857]/40 bg-white text-xs text-[#065F46]">
+                {isSupportedLanguage(instantAnswer.language)
+                  ? LANGUAGE_LABELS[instantAnswer.language]
+                  : instantAnswer.language}
+              </Badge>
+            ) : null}
+          </AlertTitle>
           <AlertDescription className="mt-1 space-y-2 text-base text-[#065F46]">
             <p>{instantAnswer.text}</p>
             {instantAnswer.audioUrl ? (
@@ -469,31 +485,28 @@ export function FamilyBedsideView({
             )}
             {recording ? "Stop" : "Ask"}
           </Button>
-          <Input
-            value={questionText}
-            onChange={(e) => setQuestionText(e.target.value)}
-            placeholder="Or type a question..."
-            className="h-[56px] flex-1 rounded-[10px] border-[#CBD5E1] text-base"
-            disabled={asking || recording}
-          />
-          <Button
-            type="button"
-            disabled={asking || recording || !questionText.trim()}
-            onClick={() =>
-              void submitAskPayload(
-                JSON.stringify({ text: questionText, language: activeLanguage }),
-                true,
-              )
-            }
-            className="h-[56px] w-[56px] shrink-0 rounded-[10px] bg-[#0F3D6E] text-white"
-            aria-label="Send question"
-          >
-            {asking ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Send className="h-5 w-5" aria-hidden="true" />
-            )}
-          </Button>
+          <form onSubmit={handleTypedSubmit} className="flex flex-1 items-center gap-2">
+            <Input
+              value={questionText}
+              onChange={(e) => setQuestionText(e.target.value)}
+              placeholder="Or type a question..."
+              aria-label="Type a question for the nurse"
+              className="h-[56px] flex-1 rounded-[10px] border-[#CBD5E1] text-base"
+              disabled={asking || recording}
+            />
+            <Button
+              type="submit"
+              disabled={asking || recording || !questionText.trim()}
+              className="h-[56px] w-[56px] shrink-0 rounded-[10px] bg-[#0F3D6E] text-white"
+              aria-label="Send question"
+            >
+              {asking ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-5 w-5" aria-hidden="true" />
+              )}
+            </Button>
+          </form>
         </div>
       </div>
     </div>

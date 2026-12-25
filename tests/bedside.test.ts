@@ -49,6 +49,10 @@ test("detectDangerWords flags emergency phrases immediately", () => {
   assert.ok(detectDangerWords("Patient has chest pain and trouble breathing").includes("chest pain"));
   assert.ok(detectDangerWords("He is unconscious after medicine").includes("unconscious"));
   assert.ok(detectDangerWords("Swelling of face started").includes("swelling of face"));
+  assert.ok(detectDangerWords("She fainted in the ward").includes("fainted"));
+  assert.ok(detectDangerWords("There is face swelling").includes("face swelling"));
+  assert.ok(detectDangerWords("Heavy bleeding from nose").includes("heavy bleeding"));
+  assert.ok(detectDangerWords("Patient had a seizure").includes("seizure"));
   assert.deepEqual(detectDangerWords("Can we give water after tablet?"), []);
 });
 

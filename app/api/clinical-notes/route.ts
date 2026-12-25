@@ -1,33 +1,17 @@
 import { NextResponse } from "next/server";
-import { canRecordClinicalNote, createClinicalNoteSchema } from "@/lib/clinical-notes";
-import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
+import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { createClinicalNoteSchema } from "@/lib/clinical-notes";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const session = await getStaffSession();
-  if (!session) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-  if (!canRecordClinicalNote(session.role)) {
-    return NextResponse.json(
-      { error: "Only nurses or doctors can record vitals and handoff notes." },
-      { status: 403 },
-    );
-  }
+  const auth = await requireStaffRole(
+    ["nurse", "doctor"],
+    "Only nurses or doctors can record vitals and handoff notes.",
+  );
+  if (auth.error) return auth.error;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-
-  const parsed = createClinicalNoteSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid vitals or handoff note." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, createClinicalNoteSchema);
+  if (parsed.error) return parsed.error;
 
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
@@ -52,7 +36,7 @@ export async function POST(request: Request) {
     .from("clinical_notes")
     .insert({
       patient_id: input.patientId,
-      author_id: session.userId,
+      author_id: auth.session.userId,
       bp_systolic: input.bpSystolic ?? null,
       bp_diastolic: input.bpDiastolic ?? null,
       pulse: input.pulse ?? null,
@@ -64,7 +48,11 @@ export async function POST(request: Request) {
     .single();
 
   if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    console.error("[api/clinical-notes] insert failed:", insertError);
+    return NextResponse.json(
+      { error: "Failed to save clinical note." },
+      { status: 500 },
+    );
   }
 
   return NextResponse.json({ note }, { status: 201 });

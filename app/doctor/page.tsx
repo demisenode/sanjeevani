@@ -12,6 +12,10 @@ import { isDemoMode } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
+function getSevenDaysAgoIso(): string {
+  return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export default async function DoctorPage({
   searchParams,
 }: {
@@ -37,6 +41,8 @@ export default async function DoctorPage({
       })()
     : Promise.resolve(null);
 
+  const sevenDaysAgoIso = getSevenDaysAgoIso();
+
   const [{ data: patients }, { data: orders }, { data: guideRows }, smokeAudioUrl] =
     await Promise.all([
       supabase
@@ -49,7 +55,9 @@ export default async function DoctorPage({
         .select(
           "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
         )
-        .order("created_at", { ascending: false }),
+        .or(`status.in.(prescribed,dispensed),created_at.gte.${sevenDaysAgoIso}`)
+        .order("created_at", { ascending: false })
+        .limit(200),
       supabase
         .from("bedside_instructions")
         .select("patient_id, language, status, approved_by")

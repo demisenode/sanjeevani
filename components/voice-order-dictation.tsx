@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Loader2, Mic, Sparkles, Square, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useAudioRecorder } from "@/components/use-audio-recorder";
 import { MAX_RECORDING_SECONDS, type ExtractedOrder, type FrequencyPresetKey } from "@/lib/sarvam/order-extract";
 
 export interface VoiceDraftResult {
@@ -19,55 +20,10 @@ interface VoiceOrderDictationProps {
   onDraftReady: (result: VoiceDraftResult) => void;
 }
 
-function pickSupportedMimeType(): string | undefined {
-  if (typeof MediaRecorder === "undefined") return undefined;
-  const candidates = [
-    "audio/webm;codecs=opus",
-    "audio/webm",
-    "audio/mp4",
-    "audio/ogg;codecs=opus",
-  ];
-  return candidates.find((type) => MediaRecorder.isTypeSupported(type));
-}
-
-function extensionForMime(mime: string): string {
-  if (mime.includes("mp4")) return "mp4";
-  if (mime.includes("ogg")) return "ogg";
-  return "webm";
-}
-
 export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDictationProps) {
-  const [recording, setRecording] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [phase, setPhase] = useState<"idle" | "transcribing" | "extracting">("idle");
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<number | null>(null);
-  const cancelledRef = useRef(false);
-
-  function cleanupStream() {
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    recorderRef.current = null;
-    setRecording(false);
-  }
-
-  useEffect(() => {
-    return () => {
-      cancelledRef.current = true;
-      cleanupStream();
-    };
-  }, []);
 
   async function extractFromTranscript(text: string) {
     const trimmed = text.trim();
@@ -107,11 +63,10 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
     }
   }
 
-  async function transcribeBlob(blob: Blob, mimeType: string) {
+  async function transcribeBlob(blob: Blob, mimeType: string, ext: string) {
     setPhase("transcribing");
     setError(null);
     try {
-      const ext = extensionForMime(mimeType);
       const formData = new FormData();
       formData.append(
         "audio",
@@ -144,78 +99,31 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
     }
   }
 
-  async function startRecording() {
+  const {
+    recording,
+    elapsedSeconds,
+    start: startRecorder,
+    stop: stopRecording,
+    cancel: cancelRecording,
+  } = useAudioRecorder({
+    maxSeconds: MAX_RECORDING_SECONDS,
+    unsupportedMessage:
+      "Microphone is not supported on this browser. Type the order manually below.",
+    permissionErrorMessage:
+      "Microphone access was blocked or unavailable. Allow mic permission or type manually below.",
+    emptyRecordingMessage:
+      "No audio was captured. Speak closer to the mic or type the order manually below.",
+    onComplete: ({ blob, mimeType, extension }) => {
+      void transcribeBlob(blob, mimeType, extension);
+    },
+    onError: (message) => {
+      setError(message);
+    },
+  });
+
+  function startRecording() {
     setError(null);
-    cancelledRef.current = false;
-
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Microphone is not supported on this browser. Type the order manually below.");
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const preferredMime = pickSupportedMimeType();
-      const recorder = preferredMime
-        ? new MediaRecorder(stream, { mimeType: preferredMime })
-        : new MediaRecorder(stream);
-
-      chunksRef.current = [];
-      recorderRef.current = recorder;
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        const mimeType = recorder.mimeType || preferredMime || "audio/webm";
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        chunksRef.current = [];
-        cleanupStream();
-        if (!cancelledRef.current && blob.size > 0) {
-          void transcribeBlob(blob, mimeType);
-        }
-      };
-
-      recorder.start();
-      setRecording(true);
-      setElapsedSeconds(0);
-
-      timerRef.current = window.setInterval(() => {
-        setElapsedSeconds((prev) => {
-          const next = prev + 1;
-          if (next >= MAX_RECORDING_SECONDS) {
-            recorderRef.current?.stop();
-            return MAX_RECORDING_SECONDS;
-          }
-          return next;
-        });
-      }, 1000);
-    } catch {
-      cleanupStream();
-      setError(
-        "Microphone access was blocked or unavailable. Allow mic permission or type manually below.",
-      );
-    }
-  }
-
-  function stopRecording() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
-    }
-  }
-
-  function cancelRecording() {
-    cancelledRef.current = true;
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
-    } else {
-      cleanupStream();
-    }
+    void startRecorder();
   }
 
   const busy = phase !== "idle";

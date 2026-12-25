@@ -1,71 +1,68 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api";
 import {
   RATE_LIMIT_PER_HOUR,
   detectDangerWords,
-  hashBedsideToken,
-  isBedsideLinkActive,
+  familyAskLanguageSchema,
+  resolveActiveBedsideLink,
   resolveTriageLine,
   splitApprovedLines,
 } from "@/lib/bedside";
 import {
-  BEDSIDE_BUCKET,
-  SIGNED_URL_TTL_SECONDS,
-  SUPPORTED_LANGUAGES,
+  isSupportedLanguage,
   type SupportedLanguage,
 } from "@/lib/constants";
 import {
   runTriageDecision,
-  synthesizeSpeechWav,
   transcribeAudio,
 } from "@/lib/sarvam/client";
-import {
-  TTS_DEFAULT_PACE,
-  TTS_DEFAULT_VOICE,
-  TTS_MODEL,
-  computeTtsCacheKey,
-  ttsCachePath,
-} from "@/lib/sarvam/tts";
+import { getOrCreateTtsSignedUrl } from "@/lib/sarvam/tts-cache";
 import { MAX_AUDIO_BYTES, buildKeyterms, isAllowedAudioMime } from "@/lib/sarvam/order-extract";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-function isSupportedLanguage(val: string | null | undefined): val is SupportedLanguage {
-  return Boolean(val) && (SUPPORTED_LANGUAGES as readonly string[]).includes(val as string);
-}
+const askTextSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Enter a short question (1–1000 characters).")
+    .max(1000, "Enter a short question (1–1000 characters)."),
+  language: familyAskLanguageSchema,
+});
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ token: string }> },
 ) {
   const { token } = await context.params;
-  if (!token || token.length < 16) {
-    return NextResponse.json({ error: "Invalid bedside link." }, { status: 404 });
-  }
-
-  const tokenHash = hashBedsideToken(token);
   const admin = createSupabaseAdminClient();
 
-  const { data: link, error: linkError } = await admin
-    .from("bedside_links")
-    .select("token_hash, patient_id, expires_at, revoked_at")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
-
-  if (linkError || !link || !isBedsideLinkActive(link)) {
+  const linkResult = await resolveActiveBedsideLink(admin, token);
+  if (!linkResult.ok) {
     return NextResponse.json(
-      { error: "This bedside link has expired or been revoked." },
-      { status: 403 },
+      { error: linkResult.error },
+      { status: linkResult.status },
     );
   }
+  const { tokenHash, link } = linkResult;
 
-  // Enforce 10 questions/hour per bedside link.
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count: recentCount } = await admin
-    .from("questions")
-    .select("id", { count: "exact", head: true })
-    .eq("link_token_hash", tokenHash)
-    .gte("created_at", oneHourAgo);
-
-  if ((recentCount ?? 0) >= RATE_LIMIT_PER_HOUR) {
+  // Atomically enforce 10 questions/hour per bedside link (covers triage answers too).
+  const { data: allowed, error: quotaError } = await admin.rpc(
+    "consume_bedside_ask_quota",
+    {
+      p_token_hash: tokenHash,
+      p_limit: RATE_LIMIT_PER_HOUR,
+      p_window_seconds: 3600,
+    },
+  );
+  if (quotaError) {
+    console.error("[api/b/ask] quota RPC failed:", quotaError);
+    return NextResponse.json(
+      { error: "Unable to process question right now. Please ask the ward nurse directly." },
+      { status: 500 },
+    );
+  }
+  if (!allowed) {
     return NextResponse.json(
       { error: "Question limit reached (10 per hour). Please ask the ward nurse directly." },
       { status: 429 },
@@ -124,21 +121,13 @@ export async function POST(
       );
     }
   } else {
-    let body: { text?: unknown; language?: unknown };
-    try {
-      body = (await request.json()) as { text?: unknown; language?: unknown };
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    const parsed = await parseJsonBody(request, askTextSchema);
+    if (parsed.error) return parsed.error;
+    if (parsed.data.language) {
+      language = parsed.data.language;
     }
-    if (typeof body.language === "string" && isSupportedLanguage(body.language)) {
-      language = body.language;
-    }
-    const text = typeof body.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > 1000) {
-      return NextResponse.json({ error: "Enter a short question (1–1000 characters)." }, { status: 400 });
-    }
-    originalText = text;
-    englishText = text;
+    originalText = parsed.data.text;
+    englishText = parsed.data.text;
   }
 
   if (!originalText && !englishText) {
@@ -196,33 +185,14 @@ export async function POST(
         if (storedLine) {
           let audioUrl: string | null = null;
           try {
-            const hash = computeTtsCacheKey({
-              model: TTS_MODEL,
-              voice: TTS_DEFAULT_VOICE,
-              language: approvedRow.language,
-              pace: TTS_DEFAULT_PACE,
+            const tts = await getOrCreateTtsSignedUrl({
               text: storedLine,
+              language: isSupportedLanguage(approvedRow.language)
+                ? approvedRow.language
+                : "en-IN",
+              supabase: admin,
             });
-            const path = ttsCachePath(hash);
-            const { data: existing } = await admin.storage
-              .from(BEDSIDE_BUCKET)
-              .list("tts", { search: `${hash}.wav`, limit: 1 });
-            if (!existing || !existing.some((f) => f.name === `${hash}.wav`)) {
-              const wav = await synthesizeSpeechWav({
-                text: storedLine,
-                languageCode: isSupportedLanguage(approvedRow.language)
-                  ? approvedRow.language
-                  : "en-IN",
-                pace: TTS_DEFAULT_PACE,
-              });
-              await admin.storage
-                .from(BEDSIDE_BUCKET)
-                .upload(path, wav, { contentType: "audio/wav", upsert: true });
-            }
-            const { data: signed } = await admin.storage
-              .from(BEDSIDE_BUCKET)
-              .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-            audioUrl = signed?.signedUrl ?? null;
+            audioUrl = tts.signedUrl;
           } catch {
             audioUrl = null;
           }
@@ -230,6 +200,7 @@ export async function POST(
           return NextResponse.json({
             kind: "answer",
             text: storedLine,
+            language: approvedRow.language,
             audioUrl,
           });
         }

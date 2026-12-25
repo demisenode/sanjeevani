@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { memo, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, CheckCircle2, ClipboardList, Save } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { Activity, ClipboardList, Save } from "lucide-react";
+import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +13,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createClinicalNoteSchema } from "@/lib/clinical-notes";
+import {
+  createClinicalNoteSchema,
+  type CreateClinicalNoteInput,
+} from "@/lib/clinical-notes";
 import { formatDateTimeIST } from "@/lib/orders";
 
 export interface NurseClinicalNote {
@@ -34,10 +40,17 @@ interface NurseClinicalNotesProps {
   notes: NurseClinicalNote[] | null;
 }
 
-function parseOptionalNumber(value: string): number | null {
+function parseOptionalNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : Number.NaN;
+  if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed) return null;
-  return Number(trimmed);
+  return trimmed === "" ? null : Number(trimmed);
+}
+
+function parseOptionalText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
 }
 
 function formatTemp(value: number | string | null): string | null {
@@ -47,70 +60,63 @@ function formatTemp(value: number | string | null): string | null {
   return `${parsed.toFixed(1)} °C`;
 }
 
-export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) {
+function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
 
-  const [bpSystolic, setBpSystolic] = useState("");
-  const [bpDiastolic, setBpDiastolic] = useState("");
-  const [pulse, setPulse] = useState("");
-  const [tempC, setTempC] = useState("");
-  const [spo2, setSpo2] = useState("");
-  const [noteText, setNoteText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-
-  function resetForm() {
-    setBpSystolic("");
-    setBpDiastolic("");
-    setPulse("");
-    setTempC("");
-    setSpo2("");
-    setNoteText("");
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting) return;
-    setError(null);
-    setSuccess(null);
-
-    const payload = {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateClinicalNoteInput>({
+    resolver: zodResolver(createClinicalNoteSchema),
+    defaultValues: {
       patientId: patient.id,
-      bpSystolic: parseOptionalNumber(bpSystolic),
-      bpDiastolic: parseOptionalNumber(bpDiastolic),
-      pulse: parseOptionalNumber(pulse),
-      tempC: parseOptionalNumber(tempC),
-      spo2: parseOptionalNumber(spo2),
-      noteText: noteText.trim() ? noteText.trim() : null,
-    };
+      bpSystolic: null,
+      bpDiastolic: null,
+      pulse: null,
+      tempC: null,
+      spo2: null,
+      noteText: null,
+    },
+  });
 
-    const parsed = createClinicalNoteSchema.safeParse(payload);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the vitals and handoff note fields.");
-      return;
-    }
+  const firstError =
+    errors.bpSystolic?.message ??
+    errors.bpDiastolic?.message ??
+    errors.pulse?.message ??
+    errors.tempC?.message ??
+    errors.spo2?.message ??
+    errors.noteText?.message ??
+    errors.patientId?.message ??
+    null;
 
-    setSubmitting(true);
+  async function onSubmit(values: CreateClinicalNoteInput) {
     try {
       const response = await fetch("/api/clinical-notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(values),
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
-        setError(data.error ?? "Could not save vitals and handoff note.");
+        toast.error(data.error ?? "Could not save vitals and handoff note.");
         return;
       }
-      setSuccess(`Saved vitals / handoff note for Bed ${patient.bed_number}.`);
-      resetForm();
+      toast.success(`Saved vitals / handoff note for Bed ${patient.bed_number}.`);
+      reset({
+        patientId: patient.id,
+        bpSystolic: null,
+        bpDiastolic: null,
+        pulse: null,
+        tempC: null,
+        spo2: null,
+        noteText: null,
+      });
       router.refresh();
     } catch {
-      setError("Network error while saving vitals and handoff note.");
-    } finally {
-      setSubmitting(false);
+      toast.error("Network error while saving vitals and handoff note.");
     }
   }
 
@@ -132,7 +138,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1.5">
               <Label htmlFor="bpSystolic" className="text-sm font-semibold">
@@ -140,15 +146,15 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="bpSystolic"
-                disabled={submitting}
+                disabled={isSubmitting}
                 type="number"
                 inputMode="numeric"
                 min={40}
                 max={300}
                 placeholder="120"
                 className="h-[52px] text-base"
-                value={bpSystolic}
-                onChange={(e) => setBpSystolic(e.target.value)}
+                aria-invalid={Boolean(errors.bpSystolic)}
+                {...register("bpSystolic", { setValueAs: parseOptionalNumber })}
               />
             </div>
             <div className="space-y-1.5">
@@ -157,15 +163,15 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="bpDiastolic"
-                disabled={submitting}
+                disabled={isSubmitting}
                 type="number"
                 inputMode="numeric"
                 min={20}
                 max={200}
                 placeholder="80"
                 className="h-[52px] text-base"
-                value={bpDiastolic}
-                onChange={(e) => setBpDiastolic(e.target.value)}
+                aria-invalid={Boolean(errors.bpDiastolic)}
+                {...register("bpDiastolic", { setValueAs: parseOptionalNumber })}
               />
             </div>
             <div className="space-y-1.5">
@@ -174,15 +180,15 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="pulse"
-                disabled={submitting}
+                disabled={isSubmitting}
                 type="number"
                 inputMode="numeric"
                 min={20}
                 max={250}
                 placeholder="78"
                 className="h-[52px] text-base"
-                value={pulse}
-                onChange={(e) => setPulse(e.target.value)}
+                aria-invalid={Boolean(errors.pulse)}
+                {...register("pulse", { setValueAs: parseOptionalNumber })}
               />
             </div>
             <div className="space-y-1.5">
@@ -191,7 +197,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="tempC"
-                disabled={submitting}
+                disabled={isSubmitting}
                 type="number"
                 inputMode="decimal"
                 min={30}
@@ -199,8 +205,8 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
                 step={0.1}
                 placeholder="37.0"
                 className="h-[52px] text-base"
-                value={tempC}
-                onChange={(e) => setTempC(e.target.value)}
+                aria-invalid={Boolean(errors.tempC)}
+                {...register("tempC", { setValueAs: parseOptionalNumber })}
               />
             </div>
             <div className="space-y-1.5">
@@ -209,15 +215,15 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="spo2"
-                disabled={submitting}
+                disabled={isSubmitting}
                 type="number"
                 inputMode="numeric"
                 min={50}
                 max={100}
                 placeholder="98"
                 className="h-[52px] text-base"
-                value={spo2}
-                onChange={(e) => setSpo2(e.target.value)}
+                aria-invalid={Boolean(errors.spo2)}
+                {...register("spo2", { setValueAs: parseOptionalNumber })}
               />
             </div>
           </div>
@@ -228,39 +234,30 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
             </Label>
             <Textarea
               id="noteText"
-              disabled={submitting}
+              disabled={isSubmitting}
               rows={3}
               maxLength={2000}
               placeholder="e.g. Ate breakfast, no vomiting, mild fever since morning. Next shift: monitor temperature."
               className="min-h-[88px] rounded-[10px] border-[#CBD5E1] bg-white text-base"
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
+              aria-invalid={Boolean(errors.noteText)}
+              {...register("noteText", { setValueAs: parseOptionalText })}
             />
           </div>
 
-          {error ? (
+          {firstError ? (
             <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-              <AlertDescription className="font-medium text-[#991B1B]">{error}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {success ? (
-            <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">
-              <CheckCircle2 className="h-4 w-4 text-[#065F46]" aria-hidden="true" />
-              <AlertDescription className="font-medium text-[#065F46]">
-                {success}
-              </AlertDescription>
+              <AlertDescription className="font-medium text-[#991B1B]">{firstError}</AlertDescription>
             </Alert>
           ) : null}
 
           <Button
             type="submit"
             size="lg"
-            disabled={submitting}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#094A8C]"
+            disabled={isSubmitting}
+            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
           >
             <Save className="h-5 w-5" aria-hidden="true" />
-            {submitting ? "Saving..." : "Save vitals & handoff note"}
+            {isSubmitting ? "Saving..." : "Save vitals & handoff note"}
           </Button>
         </form>
 
@@ -339,3 +336,5 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
     </Card>
   );
 }
+
+export const NurseClinicalNotes = memo(NurseClinicalNotesInner);

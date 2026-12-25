@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { SUPPORTED_LANGUAGES } from "./constants";
 
@@ -131,3 +132,80 @@ export function resolveTriageLine(
 }
 
 export const familyAskLanguageSchema = z.enum(SUPPORTED_LANGUAGES).optional();
+
+export type ActiveBedsideLinkResult =
+  | {
+      ok: true;
+      tokenHash: string;
+      link: {
+        token_hash: string;
+        patient_id: string;
+        expires_at: string;
+        revoked_at: string | null;
+      };
+      patient: {
+        id: string;
+        bed_number: string;
+        status: string;
+      };
+    }
+  | {
+      ok: false;
+      status: 403 | 404;
+      error: string;
+    };
+
+export async function resolveActiveBedsideLink(
+  admin: SupabaseClient,
+  token: string,
+): Promise<ActiveBedsideLinkResult> {
+  if (!token || token.length < 16) {
+    return { ok: false, status: 404, error: "Invalid bedside link." };
+  }
+
+  const tokenHash = hashBedsideToken(token);
+  // Strictly select bed_number only — never diagnosis, full name, or UHID.
+  const { data, error } = await admin
+    .from("bedside_links")
+    .select(
+      "token_hash, patient_id, expires_at, revoked_at, patients!inner(id, bed_number, status)",
+    )
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+
+  const patient = data
+    ? Array.isArray(data.patients)
+      ? data.patients[0]
+      : data.patients
+    : null;
+
+  if (
+    error ||
+    !data ||
+    !isBedsideLinkActive(data) ||
+    !patient ||
+    patient.status !== "admitted"
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: "This bedside link has expired or been revoked.",
+    };
+  }
+
+  return {
+    ok: true,
+    tokenHash,
+    link: {
+      token_hash: data.token_hash,
+      patient_id: data.patient_id,
+      expires_at: data.expires_at,
+      revoked_at: data.revoked_at,
+    },
+    patient: {
+      id: patient.id,
+      bed_number: patient.bed_number,
+      status: patient.status,
+    },
+  };
+}
