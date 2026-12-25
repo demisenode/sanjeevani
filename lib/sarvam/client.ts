@@ -64,7 +64,7 @@ export function isRetryableSarvamError(err: unknown): boolean {
   if (code !== null && RETRYABLE_STATUS_CODES.has(code)) return true;
   const netCode = getErrorCode(err);
   if (netCode !== null && RETRYABLE_NETWORK_CODES.has(netCode)) return true;
-  if (err instanceof TypeError) return true;
+  if (err instanceof TypeError && /fetch failed|network/i.test(err.message)) return true;
   if (
     err instanceof Error &&
     (/\b(429|502|503|504)\b/.test(err.message) ||

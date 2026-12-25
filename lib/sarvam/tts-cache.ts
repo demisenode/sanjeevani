@@ -19,9 +19,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export interface GetOrCreateTtsInput {
   text: string;
   language: SupportedLanguage;
-  speaker?: string;
   pace?: number;
-  model?: string;
   supabase?: SupabaseClient;
   prefix?: string;
 }
@@ -36,12 +34,10 @@ export interface GetOrCreateTtsResult {
 export async function getOrCreateTtsSignedUrl(
   input: GetOrCreateTtsInput,
 ): Promise<GetOrCreateTtsResult> {
-  const model = input.model ?? TTS_MODEL;
-  const speaker = input.speaker ?? TTS_DEFAULT_VOICE;
   const pace = input.pace ?? TTS_DEFAULT_PACE;
   const hash = computeTtsCacheKey({
-    model,
-    voice: speaker,
+    model: TTS_MODEL,
+    voice: TTS_DEFAULT_VOICE,
     language: input.language,
     pace,
     text: input.text,

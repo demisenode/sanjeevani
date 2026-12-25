@@ -87,6 +87,7 @@ export function InstructionBuilder({
     const modeToUse = modeOverride ?? translationMode;
     if (modeOverride) setTranslationMode(modeOverride);
     setError(null);
+    setDraft(null);
     setPublishedAt(null);
     setLoading(true);
     try {

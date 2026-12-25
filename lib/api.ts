@@ -75,3 +75,19 @@ export function parseUuidParam(raw: string, label = "ID"): ParseUuidResult {
   }
   return { id: parsed.data, error: null };
 }
+
+/**
+ * Only return raw database messages for explicit PL/pgSQL domain raises (P0001).
+ * Unexpected Postgres errors are logged server-side and replaced with a generic message.
+ */
+export function safeRpcErrorResponse(
+  error: { code?: string; message?: string },
+  fallbackMessage: string,
+  logContext: string,
+): NextResponse {
+  if (error.code === "P0001" && error.message) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+  console.error(`[${logContext}] RPC failed:`, error);
+  return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+}

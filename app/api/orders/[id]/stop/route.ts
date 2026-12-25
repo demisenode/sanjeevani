@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseUuidParam, requireStaffRole } from "@/lib/api";
+import { parseUuidParam, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(
@@ -17,7 +17,7 @@ export async function POST(
   const { error } = await supabase.rpc("stop_order", { p_order: parsedId.id });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return safeRpcErrorResponse(error, "Could not stop medication order.", "api/orders/stop");
   }
 
   return NextResponse.json({ ok: true });

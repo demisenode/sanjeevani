@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, parseUuidParam, requireStaffRole } from "@/lib/api";
+import {
+  parseJsonBody,
+  parseUuidParam,
+  requireStaffRole,
+  safeRpcErrorResponse,
+} from "@/lib/api";
 import { dispenseOrderSchema } from "@/lib/orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -27,7 +32,7 @@ export async function POST(
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return safeRpcErrorResponse(error, "Could not dispense medication order.", "api/orders/dispense");
   }
 
   return NextResponse.json({ ok: true });

@@ -236,15 +236,21 @@ function buildDrugRegex(drugName: string): RegExp {
   return new RegExp(`\\b${escapeRegExp(drugName)}\\b`, "i");
 }
 
+const DRUG_FORMULATION_MODIFIERS = new Set([
+  "vk",
+  "xl",
+  "sr",
+  "er",
+  "ds",
+  "forte",
+  "plus",
+]);
+
 function hasUnexpectedDrugModifier(
   drugName: string,
   sourceEn: string,
   backTranslation: string,
 ): boolean {
-  const modifierRegex = new RegExp(
-    `\\b${escapeRegExp(drugName)}\\s+([A-Z]|(?:vk|xl|sr|er|ds|forte|plus))\\b`,
-    "g",
-  );
   const sourceModifiers = new Set<string>();
   const sourceInsensitive = new RegExp(
     `\\b${escapeRegExp(drugName)}\\s+([A-Za-z]+)\\b`,
@@ -253,8 +259,15 @@ function hasUnexpectedDrugModifier(
   for (const match of sourceEn.matchAll(sourceInsensitive)) {
     sourceModifiers.add(match[1].toLowerCase());
   }
-  for (const match of backTranslation.matchAll(modifierRegex)) {
-    if (!sourceModifiers.has(match[1].toLowerCase())) {
+  const candidateRegex = new RegExp(
+    `\\b${escapeRegExp(drugName)}\\s+([A-Za-z]+)\\b`,
+    "g",
+  );
+  for (const match of backTranslation.matchAll(candidateRegex)) {
+    const token = match[1];
+    const isSingleUpper = token.length === 1 && token >= "A" && token <= "Z";
+    const isFormulation = DRUG_FORMULATION_MODIFIERS.has(token.toLowerCase());
+    if ((isSingleUpper || isFormulation) && !sourceModifiers.has(token.toLowerCase())) {
       return true;
     }
   }
@@ -353,6 +366,7 @@ export interface SafetyGateResult {
   negationsInSource: string[];
   negationsInBackTranslation: string[];
   missingNegations: string[];
+  extraNegations: string[];
   unitMismatches: string[];
   doseDrugMismatches: string[];
   timeMismatches: string[];
@@ -383,11 +397,17 @@ export function runSafetyGate(input: {
 
   const negationsInSource = findNegations(input.sourceEn);
   const negationsInBackTranslation = findNegations(input.backTranslation);
+  const sourceNegationCanonical = new Set(
+    negationsInSource.map(canonicalNegation),
+  );
   const backNegationCanonical = new Set(
     negationsInBackTranslation.map(canonicalNegation),
   );
   const missingNegations = negationsInSource.filter(
     (neg) => !backNegationCanonical.has(canonicalNegation(neg)),
+  );
+  const extraNegations = negationsInBackTranslation.filter(
+    (neg) => !sourceNegationCanonical.has(canonicalNegation(neg)),
   );
 
   const sourceUnitPairs = extractUnitPairs(input.sourceEn);
@@ -425,6 +445,7 @@ export function runSafetyGate(input: {
     extraNumbers.length === 0 &&
     missingDrugs.length === 0 &&
     missingNegations.length === 0 &&
+    extraNegations.length === 0 &&
     unitMismatches.length === 0 &&
     doseDrugMismatches.length === 0 &&
     timeMismatches.length === 0;
@@ -437,6 +458,7 @@ export function runSafetyGate(input: {
     negationsInSource,
     negationsInBackTranslation,
     missingNegations,
+    extraNegations,
     unitMismatches,
     doseDrugMismatches,
     timeMismatches,

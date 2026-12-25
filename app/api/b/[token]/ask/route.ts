@@ -46,33 +46,11 @@ export async function POST(
   }
   const { tokenHash, link } = linkResult;
 
-  // Atomically enforce 10 questions/hour per bedside link (covers triage answers too).
-  const { data: allowed, error: quotaError } = await admin.rpc(
-    "consume_bedside_ask_quota",
-    {
-      p_token_hash: tokenHash,
-      p_limit: RATE_LIMIT_PER_HOUR,
-      p_window_seconds: 3600,
-    },
-  );
-  if (quotaError) {
-    console.error("[api/b/ask] quota RPC failed:", quotaError);
-    return NextResponse.json(
-      { error: "Unable to process question right now. Please ask the ward nurse directly." },
-      { status: 500 },
-    );
-  }
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Question limit reached (10 per hour). Please ask the ward nurse directly." },
-      { status: 429 },
-    );
-  }
-
   const contentType = request.headers.get("content-type") ?? "";
   let originalText = "";
   let englishText = "";
   let language: SupportedLanguage = "hi-IN";
+  let pendingAudio: File | null = null;
 
   if (contentType.includes("multipart/form-data")) {
     let formData: FormData;
@@ -103,13 +81,51 @@ export async function POST(
         { status: 415 },
       );
     }
+    pendingAudio = audio;
+  } else {
+    const parsed = await parseJsonBody(request, askTextSchema);
+    if (parsed.error) return parsed.error;
+    if (parsed.data.language) {
+      language = parsed.data.language;
+    }
+    originalText = parsed.data.text;
+    englishText = parsed.data.text;
+    if (!originalText && !englishText) {
+      return NextResponse.json({ error: "No speech or text detected." }, { status: 422 });
+    }
+  }
 
+  // Atomically enforce 10 questions/hour per bedside link AFTER cheap input validation
+  // so invalid JSON, empty submissions, or bad uploads do not burn the family quota.
+  const { data: allowed, error: quotaError } = await admin.rpc(
+    "consume_bedside_ask_quota",
+    {
+      p_token_hash: tokenHash,
+      p_limit: RATE_LIMIT_PER_HOUR,
+      p_window_seconds: 3600,
+    },
+  );
+  if (quotaError) {
+    console.error("[api/b/ask] quota RPC failed:", quotaError);
+    return NextResponse.json(
+      { error: "Unable to process question right now. Please ask the ward nurse directly." },
+      { status: 500 },
+    );
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Question limit reached (10 per hour). Please ask the ward nurse directly." },
+      { status: 429 },
+    );
+  }
+
+  if (pendingAudio) {
     const keyterms = buildKeyterms([]);
     try {
       // Transcribe twice: original language + English translation (per SPEC).
       const [origRes, enRes] = await Promise.all([
-        transcribeAudio({ file: audio, mode: "transcribe", languageCode: language, keyterms }),
-        transcribeAudio({ file: audio, mode: "translate", languageCode: language, keyterms }),
+        transcribeAudio({ file: pendingAudio, mode: "transcribe", languageCode: language, keyterms }),
+        transcribeAudio({ file: pendingAudio, mode: "translate", languageCode: language, keyterms }),
       ]);
       originalText = origRes.transcript || enRes.transcript;
       englishText = enRes.transcript || origRes.transcript;
@@ -120,14 +136,6 @@ export async function POST(
         { status: 502 },
       );
     }
-  } else {
-    const parsed = await parseJsonBody(request, askTextSchema);
-    if (parsed.error) return parsed.error;
-    if (parsed.data.language) {
-      language = parsed.data.language;
-    }
-    originalText = parsed.data.text;
-    englishText = parsed.data.text;
   }
 
   if (!originalText && !englishText) {

@@ -61,6 +61,7 @@ export function useAudioRecorder({
   const stopTimeoutRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const unmountedRef = useRef(false);
+  const attemptIdRef = useRef(0);
   const startingRef = useRef(false);
   const stoppingRef = useRef(false);
 
@@ -120,6 +121,7 @@ export function useAudioRecorder({
   }, [clearTimers]);
 
   const cancel = useCallback(() => {
+    attemptIdRef.current += 1;
     cancelledRef.current = true;
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== "inactive") {
@@ -145,13 +147,20 @@ export function useAudioRecorder({
 
     startingRef.current = true;
     cancelledRef.current = false;
+    const attemptId = ++attemptIdRef.current;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      if (unmountedRef.current || cancelledRef.current) {
+      if (
+        unmountedRef.current ||
+        cancelledRef.current ||
+        attemptId !== attemptIdRef.current
+      ) {
         stream.getTracks().forEach((track) => track.stop());
-        startingRef.current = false;
+        if (attemptId === attemptIdRef.current) {
+          startingRef.current = false;
+        }
         return;
       }
 
@@ -168,6 +177,14 @@ export function useAudioRecorder({
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        chunksRef.current = [];
+        cleanup();
+        if (!unmountedRef.current) {
+          onErrorRef.current?.(permissionErrorMessage);
         }
       };
 
@@ -219,6 +236,7 @@ export function useAudioRecorder({
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
+      attemptIdRef.current += 1;
       cancelledRef.current = true;
       clearTimers();
       const recorder = recorderRef.current;

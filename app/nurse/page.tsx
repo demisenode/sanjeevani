@@ -19,7 +19,8 @@ export default async function NursePage() {
   const doseWindowStart = getDoseWindowStartIso();
   const [
     { data: patients },
-    { data: doseRows },
+    { data: dueDoseRows },
+    { data: recordedDoseRows },
     { data: questionRows },
     { data: patientNoteRows, error: clinicalNotesError },
     { data: staffRows },
@@ -34,10 +35,17 @@ export default async function NursePage() {
       .select(
         "id, order_id, due_at, status, reason, recorded_at, medication_orders(patient_id, drug_name, dose, route, food, status)",
       )
-      .neq("status", "cancelled")
+      .eq("status", "due")
+      .order("due_at", { ascending: true }),
+    supabase
+      .from("dose_events")
+      .select(
+        "id, order_id, due_at, status, reason, recorded_at, medication_orders(patient_id, drug_name, dose, route, food, status)",
+      )
+      .in("status", ["given", "held", "missed"])
       .gte("due_at", doseWindowStart)
-      .order("due_at", { ascending: true })
-      .limit(300),
+      .order("recorded_at", { ascending: false })
+      .limit(150),
     supabase
       .from("questions")
       .select(
@@ -57,6 +65,8 @@ export default async function NursePage() {
       .limit(10, { referencedTable: "clinical_notes" }),
     supabase.from("staff_profiles").select("id, full_name"),
   ]);
+
+  const doseRows = [...(dueDoseRows ?? []), ...(recordedDoseRows ?? [])];
 
   const staffNameById = new Map<string, string>(
     (staffRows ?? []).map((profile) => [profile.id, profile.full_name]),

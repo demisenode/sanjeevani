@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
+import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { formatDateTimeIST, formatFoodTiming } from "@/lib/orders";
 
 export interface DispensaryOrder {
@@ -43,7 +43,7 @@ interface DispensaryWorkspaceProps {
 
 export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
   const router = useRouter();
-  const realtimeConnected = useRealtimeRefresh(
+  const realtimeStatus = useRealtimeStatus(
     ["medication_orders"],
     "dispensary-queue-updates",
   );
@@ -137,9 +137,22 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             {orders.filter((o) => o.status === "prescribed").length} waiting
           </Badge>
-          <Badge variant={realtimeConnected ? "given" : "neutral"} className="gap-1.5 px-3 py-1.5">
+          <Badge
+            variant={
+              realtimeStatus === "connected"
+                ? "given"
+                : realtimeStatus === "error"
+                  ? "overdue"
+                  : "neutral"
+            }
+            className="gap-1.5 px-3 py-1.5"
+          >
             <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-            {realtimeConnected ? "Live sync on" : "Connecting sync..."}
+            {realtimeStatus === "connected"
+              ? "Live sync on"
+              : realtimeStatus === "error"
+                ? "Sync disconnected — refresh page"
+                : "Connecting sync..."}
           </Badge>
         </div>
       </div>

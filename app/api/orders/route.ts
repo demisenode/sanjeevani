@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { parseJsonBody, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
 import { createOrderSchema, findOrderWarnings } from "@/lib/orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   });
 
   if (rpcError) {
-    return NextResponse.json({ error: rpcError.message }, { status: 400 });
+    return safeRpcErrorResponse(rpcError, "Could not create medication order.", "api/orders");
   }
 
   return NextResponse.json({ id: orderId, warnings }, { status: 201 });

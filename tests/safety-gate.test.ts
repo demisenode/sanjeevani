@@ -264,4 +264,30 @@ test("runSafetyGate uses word-boundary drug match and flags unexpected drug modi
     drugNames: ["Penicillin G"],
   });
   assert.equal(exactModifier.ok, true);
+
+  const upperFormulation = runSafetyGate({
+    sourceEn: "Give Metformin 500 mg after food.",
+    backTranslation: "Give Metformin XL 500 mg after food.",
+    drugNames: ["Metformin"],
+  });
+  assert.equal(upperFormulation.ok, false);
+  assert.deepEqual(upperFormulation.missingDrugs, ["Metformin"]);
+
+  const dsFormulation = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg after food.",
+    backTranslation: "Give Paracetamol DS 500 mg after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(dsFormulation.ok, false);
+  assert.deepEqual(dsFormulation.missingDrugs, ["Paracetamol"]);
+});
+
+test("runSafetyGate blocks extra negations added in back-translation", () => {
+  const result = runSafetyGate({
+    sourceEn: "Take Paracetamol 500 mg after food.",
+    backTranslation: "Do not take Paracetamol 500 mg after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.extraNegations.length > 0);
 });

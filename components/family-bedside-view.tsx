@@ -61,12 +61,24 @@ interface RepliesResponse {
   guides?: FamilyApprovedGuide[];
 }
 
+interface RepliesFetchError extends Error {
+  status: number;
+}
+
 async function fetchReplies(url: string): Promise<RepliesResponse> {
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
-    throw new Error("Failed to load replies");
+    const err = new Error("Failed to load replies") as RepliesFetchError;
+    err.status = res.status;
+    throw err;
   }
   return (await res.json()) as RepliesResponse;
+}
+
+function isLinkInactiveError(err: unknown): boolean {
+  if (!err || typeof err !== "object" || !("status" in err)) return false;
+  const status = (err as { status?: unknown }).status;
+  return status === 401 || status === 403 || status === 404 || status === 410;
 }
 
 interface FamilyBedsideViewProps {
@@ -105,16 +117,26 @@ export function FamilyBedsideView({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  const [linkRevoked, setLinkRevoked] = useState(false);
+
   const { data: repliesData, mutate: mutateReplies } = useSWR<RepliesResponse>(
-    `/api/b/${encodeURIComponent(token)}/replies`,
+    linkRevoked ? null : `/api/b/${encodeURIComponent(token)}/replies`,
     fetchReplies,
     {
       refreshInterval: 5000,
       refreshWhenHidden: false,
       revalidateOnFocus: true,
+      shouldRetryOnError: (err) => !isLinkInactiveError(err),
       onSuccess: (data) => {
         if (data.guides) {
           setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
+        }
+      },
+      onError: (err) => {
+        if (isLinkInactiveError(err)) {
+          setLinkRevoked(true);
+          setGuides([]);
+          setPlayingKey(null);
         }
       },
     },
@@ -278,7 +300,29 @@ export function FamilyBedsideView({
         </Badge>
       </header>
 
-      {guides.length > 0 ? (
+      {linkRevoked ? (
+        <Alert className="border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]">
+          <AlertOctagon className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
+          <AlertTitle className="font-bold text-[#991B1B]">
+            This bedside QR link is no longer active
+          </AlertTitle>
+          <AlertDescription className="text-base text-[#991B1B]">
+            Please ask the ward nurse for a new QR code to view current instructions.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {urgentBanner ? (
+        <Alert className="border-[#B91C1C] bg-[#B91C1C] text-white">
+          <AlertOctagon className="h-6 w-6 text-white" aria-hidden="true" />
+          <AlertTitle className="text-xl font-bold text-white">{urgentBanner}</AlertTitle>
+          <AlertDescription className="text-base text-white">
+            Urgent alert sent to the ward nurse right now. Please press the bedside call bell too.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {!linkRevoked && guides.length > 0 && activeGuide ? (
         <Tabs.Root
           value={activeLanguage}
           onValueChange={(value) => {
@@ -286,6 +330,7 @@ export function FamilyBedsideView({
               switchLanguage(value);
             }
           }}
+          className="flex flex-col gap-4"
         >
           <Tabs.List className="flex flex-wrap gap-2" aria-label="Approved languages">
             {FIXED_PILL_ORDER.filter((pill) =>
@@ -313,79 +358,67 @@ export function FamilyBedsideView({
                 </Tabs.Trigger>
               ))}
           </Tabs.List>
-        </Tabs.Root>
-      ) : null}
 
-      {urgentBanner ? (
-        <Alert className="border-[#B91C1C] bg-[#B91C1C] text-white">
-          <AlertOctagon className="h-6 w-6 text-white" aria-hidden="true" />
-          <AlertTitle className="text-xl font-bold text-white">{urgentBanner}</AlertTitle>
-          <AlertDescription className="text-base text-white">
-            Urgent alert sent to the ward nurse right now. Please press the bedside call bell too.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {activeGuide ? (
-        <>
-          <Card className="border-[#CBD5E1] bg-[#0F3D6E] text-white">
-            <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
-              <button
-                type="button"
-                disabled={!activeGuide.audioUrl}
-                onClick={togglePlay}
-                aria-label={playing ? "Pause instructions" : "Play instructions"}
-                className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white text-[#0F3D6E] shadow-lg transition-transform active:scale-95 disabled:opacity-50"
-              >
-                {playing ? (
-                  <Pause className="h-10 w-10 fill-current" aria-hidden="true" />
-                ) : (
-                  <Play className="ml-1 h-10 w-10 fill-current" aria-hidden="true" />
-                )}
-              </button>
-              <p className="text-lg font-bold">
-                {playing ? "Playing schedule..." : "Tap to listen"}
-              </p>
-              {audioError ? (
-                <p className="text-xs font-medium text-[#FEE2E2]" role="alert">
-                  {audioError}
+          <Tabs.Content value={activeLanguage} className="flex flex-col gap-4 focus-visible:outline-none">
+            <Card className="border-[#CBD5E1] bg-[#0F3D6E] text-white">
+              <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+                <button
+                  type="button"
+                  disabled={!activeGuide.audioUrl}
+                  onClick={togglePlay}
+                  aria-label={playing ? "Pause instructions" : "Play instructions"}
+                  className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white text-[#0F3D6E] shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                >
+                  {playing ? (
+                    <Pause className="h-10 w-10 fill-current" aria-hidden="true" />
+                  ) : (
+                    <Play className="ml-1 h-10 w-10 fill-current" aria-hidden="true" />
+                  )}
+                </button>
+                <p className="text-lg font-bold">
+                  {playing ? "Playing schedule..." : "Tap to listen"}
                 </p>
-              ) : null}
-              {activeGuide.audioUrl ? (
-                <audio
-                  key={activeGuide.language}
-                  ref={audioRef}
-                  src={activeGuide.audioUrl}
-                  onEnded={() => setPlayingKey(null)}
-                  onPause={() => setPlayingKey(null)}
-                  onPlay={() => setPlayingKey(activeGuideKey)}
-                  className="hidden"
-                />
-              ) : (
-                <p className="text-xs text-white/80">Audio preview unavailable right now.</p>
-              )}
-            </CardContent>
-          </Card>
+                {audioError ? (
+                  <p className="text-xs font-medium text-[#FEE2E2]" role="alert">
+                    {audioError}
+                  </p>
+                ) : null}
+                {activeGuide.audioUrl ? (
+                  <audio
+                    key={activeGuide.language}
+                    ref={audioRef}
+                    src={activeGuide.audioUrl}
+                    onEnded={() => setPlayingKey(null)}
+                    onPause={() => setPlayingKey(null)}
+                    onPlay={() => setPlayingKey(activeGuideKey)}
+                    className="hidden"
+                  />
+                ) : (
+                  <p className="text-xs text-white/80">Audio preview unavailable right now.</p>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card className="border-[#CBD5E1] bg-white">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-[#0F172A]">Today&apos;s schedule</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2.5">
-                {activeGuide.lines.map((line, idx) => (
-                  <li
-                    key={`${idx}-${line.slice(0, 12)}`}
-                    className="rounded-[10px] border border-[#CBD5E1] bg-[#EEF2F6] p-3 text-base leading-relaxed text-[#0F172A]"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </>
-      ) : (
+            <Card className="border-[#CBD5E1] bg-white">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg text-[#0F172A]">Today&apos;s schedule</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2.5">
+                  {activeGuide.lines.map((line, idx) => (
+                    <li
+                      key={`${idx}-${line.slice(0, 12)}`}
+                      className="rounded-[10px] border border-[#CBD5E1] bg-[#EEF2F6] p-3 text-base leading-relaxed text-[#0F172A]"
+                    >
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </Tabs.Content>
+        </Tabs.Root>
+      ) : !linkRevoked ? (
         <Card className="border-[#CBD5E1] bg-white">
           <CardHeader>
             <CardTitle>No approved guide yet</CardTitle>
@@ -395,7 +428,7 @@ export function FamilyBedsideView({
             below.
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {instantAnswer ? (
         <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">

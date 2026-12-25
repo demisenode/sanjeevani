@@ -27,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InstructionBuilder } from "@/components/instruction-builder";
 import { QrBedsidePanel } from "@/components/qr-bedside-panel";
-import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
+import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import {
   VoiceOrderDictation,
   type VoiceDraftResult,
@@ -127,7 +127,7 @@ export function DoctorWorkspace({
   demoMode = false,
 }: DoctorWorkspaceProps) {
   const router = useRouter();
-  const realtimeConnected = useRealtimeRefresh(
+  const realtimeStatus = useRealtimeStatus(
     ["medication_orders", "dose_events", "bedside_instructions"],
     "doctor-ward-updates",
   );
@@ -199,6 +199,7 @@ export function DoctorWorkspace({
     setDraftNotice(null);
     setError(null);
     setSuccess(null);
+    form.clearErrors();
   }
 
   function applyVoiceDraft({ draft, appliedPreset }: VoiceDraftResult) {
@@ -206,6 +207,7 @@ export function DoctorWorkspace({
     setSuccess(null);
     setServerWarnings(null);
     setAcknowledged(false);
+    form.clearErrors();
 
     form.setValue("drugName", draft.drug_name ?? "", { shouldValidate: false });
     form.setValue("dose", draft.dose ?? "", { shouldValidate: false });
@@ -358,9 +360,22 @@ export function DoctorWorkspace({
             Select a bed, enter medication order fields, and confirm before sending to dispensary.
           </p>
         </div>
-        <Badge variant={realtimeConnected ? "given" : "neutral"} className="gap-1.5 px-3 py-1.5">
+        <Badge
+          variant={
+            realtimeStatus === "connected"
+              ? "given"
+              : realtimeStatus === "error"
+                ? "overdue"
+                : "neutral"
+          }
+          className="gap-1.5 px-3 py-1.5"
+        >
           <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-          {realtimeConnected ? "Live sync on" : "Connecting sync..."}
+          {realtimeStatus === "connected"
+            ? "Live sync on"
+            : realtimeStatus === "error"
+              ? "Sync disconnected — refresh page"
+              : "Connecting sync..."}
         </Badge>
       </div>
 
