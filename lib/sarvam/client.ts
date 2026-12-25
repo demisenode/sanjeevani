@@ -154,6 +154,7 @@ export async function translateTextChunked(input: {
   sourceLanguage: SupportedLanguage;
   targetLanguage: SupportedLanguage;
   mode?: "formal" | "modern-colloquial";
+  model?: "mayura:v1" | "sarvam-translate:v1";
 }): Promise<string> {
   const trimmed = input.text.trim();
   if (!trimmed || input.sourceLanguage === input.targetLanguage) {
@@ -162,17 +163,18 @@ export async function translateTextChunked(input: {
 
   const sarvam = getClient();
   const chunks = chunkTextForMayura(trimmed);
+  const model = input.model ?? "mayura:v1";
   const mode = input.mode ?? "formal";
   const outputs: string[] = [];
 
   for (const chunk of chunks) {
     const response = await withSarvamRetry(() =>
       sarvam.text.translate({
-        model: "mayura:v1",
+        model,
         input: chunk,
         source_language_code: input.sourceLanguage,
         target_language_code: input.targetLanguage,
-        mode,
+        ...(model === "mayura:v1" ? { mode } : {}),
         numerals_format: "international",
       }),
     );

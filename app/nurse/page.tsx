@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { type NurseClinicalNote } from "@/components/nurse-clinical-notes";
 import { NurseQuestionsInbox, type InboxQuestion } from "@/components/nurse-questions-inbox";
 import { NurseWorkspace, type NurseDose } from "@/components/nurse-workspace";
 import { StaffShell } from "@/components/staff-shell";
@@ -9,7 +10,13 @@ export default async function NursePage() {
   if (!session || session.role !== "nurse") redirect("/login");
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: patients }, { data: doseRows }, { data: questionRows }] = await Promise.all([
+  const [
+    { data: patients },
+    { data: doseRows },
+    { data: questionRows },
+    { data: patientNoteRows, error: clinicalNotesError },
+    { data: staffRows },
+  ] = await Promise.all([
     supabase
       .from("patients")
       .select("id, bed_number, full_name, allergies, language")
@@ -29,7 +36,32 @@ export default async function NursePage() {
       )
       .order("created_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("patients")
+      .select(
+        "id, clinical_notes(id, author_id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, created_at)",
+      )
+      .eq("status", "admitted")
+      .order("bed_number")
+      .order("created_at", { referencedTable: "clinical_notes", ascending: false })
+      .order("id", { referencedTable: "clinical_notes", ascending: false })
+      .limit(10, { referencedTable: "clinical_notes" }),
+    supabase.from("staff_profiles").select("id, full_name"),
   ]);
+
+  const staffNameById = new Map<string, string>(
+    (staffRows ?? []).map((profile) => [profile.id, profile.full_name]),
+  );
+
+  const clinicalNotesByPatient: Record<string, NurseClinicalNote[]> = Object.fromEntries(
+    (clinicalNotesError ? [] : patientNoteRows ?? []).map(({ id, clinical_notes }) => [
+      id,
+      clinical_notes.map(({ author_id, ...note }) => ({
+        ...note,
+        author_name: staffNameById.get(author_id) ?? "Staff",
+      })),
+    ]),
+  );
 
   const bedByPatientId = new Map<string, string>(
     (patients ?? []).map((p) => [p.id, p.bed_number]),
@@ -66,7 +98,11 @@ export default async function NursePage() {
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
       <div className="space-y-6">
-        <NurseWorkspace patients={patients ?? []} doses={doses} />
+        <NurseWorkspace
+          patients={patients ?? []}
+          doses={doses}
+          clinicalNotesByPatient={clinicalNotesByPatient}
+        />
         <NurseQuestionsInbox questions={questions} />
       </div>
     </StaffShell>

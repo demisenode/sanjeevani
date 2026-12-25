@@ -110,6 +110,7 @@ export async function POST(request: Request) {
     }
 
     // Back-translate full script to English for safety-gate comparison.
+    // sarvam-translate:v1 preserves deterministic drug/dose/time tokens faithfully.
     backTranslation =
       language === "en-IN"
         ? translated
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
             text: translated,
             sourceLanguage: language,
             targetLanguage: "en-IN",
-            mode: translationMode,
+            model: "sarvam-translate:v1",
           });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Translation failed.";

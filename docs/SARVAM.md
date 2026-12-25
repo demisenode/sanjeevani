@@ -8,6 +8,7 @@ Base https://api.sarvam.ai, header `api-subscription-key`. Server only. Always s
 | Family question | saaras:v4 | /speech-to-text | mode=translate and mode=transcribe |
 | Order extraction | sarvam-105b | /v2/chat/completions | response_format json_schema, reasoning off |
 | Advice translation | mayura:v1 | /translate | modern-colloquial, international numerals, 1000 chars |
+| Safety-gate back-translation | sarvam-translate:v1 | /translate | formal back-translation to English; preserves numeric dose/time tokens faithfully |
 | Speech | bulbul:v4-flash | /text-to-speech | pace 0.85, 2500 chars; chunk longer scripts |
 | Triage | sarvam-105b-conversations | /v2/chat/completions | 32K context, no reasoning |
 

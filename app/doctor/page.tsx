@@ -16,7 +16,7 @@ export default async function DoctorPage() {
   if (!session || session.role !== "doctor") redirect("/login");
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: patients }, { data: orders }] = await Promise.all([
+  const [{ data: patients }, { data: orders }, { data: guideRows }] = await Promise.all([
     supabase
       .from("patients")
       .select("id, bed_number, full_name, age, language, allergies, uhid")
@@ -28,7 +28,25 @@ export default async function DoctorPage() {
         "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
       )
       .order("created_at", { ascending: false }),
+    supabase
+      .from("bedside_instructions")
+      .select("patient_id, language, status, approved_by")
+      .in("status", ["stale", "approved"])
+      .not("approved_by", "is", null),
   ]);
+
+  const approvedGuideKeys = new Set(
+    (guideRows ?? [])
+      .filter((guide) => guide.status === "approved")
+      .map((guide) => `${guide.patient_id}:${guide.language}`),
+  );
+  const staleGuides = (guideRows ?? [])
+    .filter(
+      (guide) =>
+        guide.status === "stale" &&
+        !approvedGuideKeys.has(`${guide.patient_id}:${guide.language}`),
+    )
+    .map((guide) => ({ patient_id: guide.patient_id, language: guide.language }));
 
   let smokeAudioUrl: string | null = null;
   try {
@@ -47,6 +65,7 @@ export default async function DoctorPage() {
         <DoctorWorkspace
           patients={patients ?? []}
           orders={orders ?? []}
+          staleGuides={staleGuides ?? []}
           demoMode={isDemoMode()}
         />
 

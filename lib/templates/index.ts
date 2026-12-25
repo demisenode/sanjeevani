@@ -1,21 +1,37 @@
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "../constants";
+import { bnTemplate } from "./bn-IN";
 import { enTemplate } from "./en-IN";
+import { guTemplate } from "./gu-IN";
 import { hiTemplate } from "./hi-IN";
+import { knTemplate } from "./kn-IN";
+import { mlTemplate } from "./ml-IN";
+import { mrTemplate } from "./mr-IN";
+import { odTemplate } from "./od-IN";
+import { paTemplate } from "./pa-IN";
 import { taTemplate } from "./ta-IN";
+import { teTemplate } from "./te-IN";
 import type { LanguageTemplate, TemplateOrder } from "./types";
 
 export type { LanguageTemplate, TemplateOrder };
 
 const TEMPLATES: Partial<Record<SupportedLanguage, LanguageTemplate>> = {
-  "en-IN": enTemplate,
   "hi-IN": hiTemplate,
+  "en-IN": enTemplate,
+  "bn-IN": bnTemplate,
+  "gu-IN": guTemplate,
+  "kn-IN": knTemplate,
+  "ml-IN": mlTemplate,
+  "mr-IN": mrTemplate,
+  "od-IN": odTemplate,
+  "pa-IN": paTemplate,
   "ta-IN": taTemplate,
+  "te-IN": teTemplate,
 };
 
 /**
  * True only for languages with a fixed deterministic dose template in this repo.
- * Languages without a template must NOT be offered for instruction drafting:
- * falling back to English schedule lines mislabels and mis-speaks them.
+ * Every supported language has its own template so schedule lines are never spoken
+ * in the wrong language.
  */
 export function hasNativeTemplate(language: SupportedLanguage): boolean {
   return Boolean(TEMPLATES[language]);

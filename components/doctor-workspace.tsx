@@ -63,20 +63,27 @@ export interface DoctorOrder {
   created_at: string;
 }
 
+export interface DoctorStaleGuide {
+  patient_id: string;
+  language: string;
+}
+
 interface DoctorWorkspaceProps {
   patients: DoctorPatient[];
   orders: DoctorOrder[];
+  staleGuides?: DoctorStaleGuide[];
   demoMode?: boolean;
 }
 
 export function DoctorWorkspace({
   patients,
   orders,
+  staleGuides = [],
   demoMode = false,
 }: DoctorWorkspaceProps) {
   const router = useRouter();
   const realtimeConnected = useRealtimeRefresh(
-    ["medication_orders", "dose_events"],
+    ["medication_orders", "dose_events", "bedside_instructions"],
     "doctor-ward-updates",
   );
 
@@ -113,6 +120,14 @@ export function DoctorWorkspace({
     () => patientOrders.filter((o) => o.status === "prescribed" || o.status === "dispensed"),
     [patientOrders],
   );
+
+  const selectedStaleLanguages = useMemo(() => {
+    if (!selectedPatient) return [];
+    const languages = staleGuides
+      .filter((guide) => guide.patient_id === selectedPatient.id)
+      .map((guide) => guide.language);
+    return Array.from(new Set(languages));
+  }, [selectedPatient, staleGuides]);
 
   const liveWarnings = useMemo(() => {
     if (!selectedPatient) return [];
@@ -334,6 +349,28 @@ export function DoctorWorkspace({
 
         {selectedPatient ? (
           <div className="space-y-6">
+            {selectedStaleLanguages.length > 0 ? (
+              <Alert className="border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]">
+                <AlertTriangle className="h-5 w-5 text-[#92400E]" aria-hidden="true" />
+                <AlertTitle className="font-bold text-[#92400E]">
+                  Previous bedside guide marked stale — rebuild &amp; re-approve
+                </AlertTitle>
+                <AlertDescription className="mt-1 space-y-1 text-sm text-[#92400E]">
+                  <p>
+                    Orders for Bed {selectedPatient.bed_number} changed after approval (
+                    {selectedStaleLanguages
+                      .map(
+                        (code) =>
+                          LANGUAGE_LABELS[code as SupportedLanguage] ?? code,
+                      )
+                      .join(", ")}
+                    ). The family page hides stale instructions until a new draft passes the
+                    safety gate and is approved below.
+                  </p>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             <Card className="border-[#DCE5E4]">
               <CardHeader className="pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
