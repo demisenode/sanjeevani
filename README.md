@@ -240,11 +240,11 @@ preview builds fail during prerender with a Zod invalid_type error from `lib/env
 
 ## Roadmap
 
-- [x] **Day 1 (Dec 25):** Foundation, Supabase schema & RLS, auth & role routing, Sarvam smoke test, Hindi audio playback, Vercel deploy
-- [ ] **Day 2 (Dec 26):** Order form (`create_order`), allergy & duplicate warnings, dispensary handover, nurse dose recording, Realtime sync
-- [ ] **Day 3 (Dec 27):** Voice dictation, order extraction, fixed templates, safety gate, back-translation, TTS caching, publish flow
-- [ ] **Day 4 (Dec 28):** QR generation, public `/b/[token]` guide, family questions, danger-word escalation, nurse reply
-- [ ] **Day 5 (Dec 29):** QA on phone & desktop, demo video, submission
+- [x] **Day 1 (Dec 25):** Foundation, Supabase schema & RLS, auth & role routing, Sarvam smoke test, Hindi audio playback, Vercel deploy (public judge access verified)
+- [x] **Day 2 (Dec 26):** Order form (`create_order`), allergy & duplicate warnings, dispensary handover, nurse dose recording, Realtime sync (2-device QA verified)
+- [x] **Day 3 (Dec 27):** Voice dictation, order extraction, fixed templates, safety gate, back-translation, TTS caching, publish flow
+- [x] **Day 4 (Dec 28):** QR generation, public `/b/[token]` guide, family questions, danger-word escalation, nurse reply (phone QA verified)
+- [ ] **Day 5 (Dec 29):** Demo video, native-speaker template review, final submission
 
 ---
 
