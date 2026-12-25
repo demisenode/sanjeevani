@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_KEYTERMS,
   MAX_KEYTERMS,
+  baseMimeType,
   buildKeyterms,
   expandFrequencyDefaults,
   extractRequestSchema,
@@ -32,6 +33,12 @@ test("isAllowedAudioMime accepts webm with codecs and mp4/m4a, rejects non-audio
   assert.equal(isAllowedAudioMime("application/octet-stream", "note.m4a"), true);
   assert.equal(isAllowedAudioMime("text/plain", "note.txt"), false);
   assert.equal(isAllowedAudioMime("", "script.js"), false);
+});
+
+test("baseMimeType strips codec parameters Sarvam rejects", () => {
+  assert.equal(baseMimeType("audio/webm;codecs=opus"), "audio/webm");
+  assert.equal(baseMimeType("audio/ogg; codecs=opus"), "audio/ogg");
+  assert.equal(baseMimeType("audio/mp4"), "audio/mp4");
 });
 
 test("normalizeExtractedOrder sorts valid HH:MM times and moves invalid times/days to unclear", () => {
