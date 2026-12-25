@@ -170,3 +170,20 @@ All 11 template files were consolidated into `lib/templates/index.ts`. The follo
 | Singular `dayOne` | `ta-IN` | `நாளுக்கு` (plural: `நாட்களுக்கு`) | Needs native review |
 | Singular `dayOne` | `te-IN` | `రోజు పాటు` (plural: `రోజుల పాటు`) | Needs native review |
 | Invariant `dayOne === dayOther` | `bn-IN`, `gu-IN`, `hi-IN`, `ml-IN`, `od-IN` | `দিনের জন্য`, `દિવસ સુધી`, `दिन तक`, `ദിവസത്തേക്ക്`, `ଦିନ ପାଇଁ` | Needs native review |
+
+## Time-of-Day Labels (`dose-safety-gate` rule 5, Issue #31)
+
+Added deterministic day-period labels (`04:00-11:59` morning, `12:00-15:59` afternoon, `16:00-19:59` evening, `20:00-03:59` night) before each 24-hour `HH:MM` clock time so TTS audio clearly distinguishes morning vs night doses. All non-English labels are **unverified drafts** requiring native-speaker review before clinical use:
+
+| Language | `morning` | `afternoon` | `evening` | `night` | Status |
+| --- | --- | --- | --- | --- | --- |
+| `hi-IN` | `सुबह` | `दोपहर` | `शाम` | `रात` | Needs native review |
+| `bn-IN` | `সকাল` | `দুপুর` | `সন্ধ্যা` | `রাত` | Needs native review |
+| `gu-IN` | `સવારે` | `બપોરે` | `સાંજે` | `રાત્રે` | Needs native review |
+| `kn-IN` | `ಬೆಳಿಗ್ಗೆ` | `ಮಧ್ಯಾಹ್ನ` | `ಸಂಜೆ` | `ರಾತ್ರಿ` | Needs native review |
+| `ml-IN` | `രാവിലെ` | `ഉച്ചയ്ക്ക്` | `വൈകുന്നേരം` | `രാത്രി` | Needs native review |
+| `mr-IN` | `सकाळी` | `दुपारी` | `संध्याकाळी` | `रात्री` | Needs native review |
+| `od-IN` | `ସକାଳ` | `ମଧ୍ୟାହ୍ନ` | `ସନ୍ଧ୍ୟା` | `ରାତି` | Needs native review |
+| `pa-IN` | `ਸਵੇਰੇ` | `ਦੁਪਹਿਰ` | `ਸ਼ਾਮ` | `ਰਾਤ` | Needs native review |
+| `ta-IN` | `காலை` | `மதியம்` | `மாலை` | `இரவு` | Needs native review |
+| `te-IN` | `ఉదయం` | `మధ్యాహ్నం` | `సాయంత్రం` | `రాత్రి` | Needs native review |

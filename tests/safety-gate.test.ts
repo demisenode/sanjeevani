@@ -23,6 +23,18 @@ test("runSafetyGate passes when numbers and drug names match exactly", () => {
   assert.deepEqual(result.missingDrugs, []);
 });
 
+test("runSafetyGate passes with day-period time labels preserving 24-hour times", () => {
+  const result = runSafetyGate({
+    sourceEn:
+      "Give Paracetamol 500 mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.",
+    backTranslation:
+      "Give Paracetamol 500 mg orally, after meals, at 08:00 in the morning and 20:00 at night for 5 days.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.timeMismatches, []);
+});
+
 test("runSafetyGate blocks when a number is changed", () => {
   const source = "Give Paracetamol 500 mg after food at 08:00, 20:00 for 5 days.";
   const tampered = tamperFirstNumber(source);

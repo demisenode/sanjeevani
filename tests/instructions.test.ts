@@ -102,7 +102,7 @@ test("publishInstructionSchema requires a valid UUID", () => {
 
 test("draftSourceMatchesActiveOrders detects order changes after draft", () => {
   const schedule =
-    "Give Paracetamol 500 mg by mouth after food at 08:00, 20:00 for 5 days.";
+    "Give Paracetamol 500 mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.";
 
   assert.equal(draftSourceMatchesActiveOrders(schedule, [sampleOrder]), true);
   assert.equal(
@@ -134,8 +134,8 @@ test("draftSourceMatchesActiveOrders tie-breaks deterministically by id when cre
     drug_name: "Paracetamol",
   };
   const canonicalSource = [
-    "Give Amoxicillin 500 mg by mouth after food at 08:00, 20:00 for 5 days.",
-    "Give Paracetamol 500 mg by mouth after food at 08:00, 20:00 for 5 days.",
+    "Give Amoxicillin 500 mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.",
+    "Give Paracetamol 500 mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.",
   ].join("\n");
 
   assert.equal(draftSourceMatchesActiveOrders(canonicalSource, [orderA, orderB]), true);

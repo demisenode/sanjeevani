@@ -6,12 +6,14 @@ export type { LanguageTemplate, TemplateOrder };
 
 type RouteKey = "oral" | "iv" | "im" | "sc" | "topical" | "inhaled";
 type FoodKey = "before" | "after" | "any";
+type DayPeriodKey = "morning" | "afternoon" | "evening" | "night";
 
 interface TemplateConfig {
   heading: string;
   nativeVerified: boolean;
   routes: Record<RouteKey, string>;
   foods: Record<FoodKey, string>;
+  dayPeriods: Record<DayPeriodKey, string>;
   timeLabel: string;
   clockWord: string;
   dayOne: string;
@@ -36,6 +38,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: formatFoodTiming("after"),
       any: formatFoodTiming("any"),
     },
+    dayPeriods: {
+      morning: "in the morning",
+      afternoon: "in the afternoon",
+      evening: "in the evening",
+      night: "at night",
+    },
     timeLabel: "at",
     clockWord: "",
     dayOne: "day",
@@ -59,6 +67,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "खाना खाने के बाद",
       any: "खाने के साथ या बिना",
     },
+    dayPeriods: {
+      morning: "सुबह",
+      afternoon: "दोपहर",
+      evening: "शाम",
+      night: "रात",
+    },
     timeLabel: "समय",
     clockWord: "बजे",
     dayOne: "दिन तक",
@@ -80,6 +94,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       before: "খাবারের আগে",
       after: "খাবারের পরে",
       any: "খাবারের সাথে বা ছাড়া",
+    },
+    dayPeriods: {
+      morning: "সকাল",
+      afternoon: "দুপুর",
+      evening: "সন্ধ্যা",
+      night: "রাত",
     },
     timeLabel: "সময়",
     clockWord: "টায়",
@@ -103,6 +123,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "ભોજન પછી",
       any: "ભોજન સાથે અથવા વગર",
     },
+    dayPeriods: {
+      morning: "સવારે",
+      afternoon: "બપોરે",
+      evening: "સાંજે",
+      night: "રાત્રે",
+    },
     timeLabel: "સમય",
     clockWord: "વાગ્યે",
     dayOne: "દિવસ સુધી",
@@ -124,6 +150,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       before: "ಊಟಕ್ಕೂ ಮುನ್ನ",
       after: "ಊಟದ ನಂತರ",
       any: "ಊಟದೊಂದಿಗೆ ಅಥವಾ ಇಲ್ಲದೆ",
+    },
+    dayPeriods: {
+      morning: "ಬೆಳಿಗ್ಗೆ",
+      afternoon: "ಮಧ್ಯಾಹ್ನ",
+      evening: "ಸಂಜೆ",
+      night: "ರಾತ್ರಿ",
     },
     timeLabel: "ಸಮಯ",
     clockWord: "ಗಂಟೆಗೆ",
@@ -147,6 +179,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "ഭക്ഷണത്തിന് ശേഷം",
       any: "ഭക്ഷണത്തോടൊപ്പം അല്ലെങ്കിൽ ഇല്ലാതെ",
     },
+    dayPeriods: {
+      morning: "രാവിലെ",
+      afternoon: "ഉച്ചയ്ക്ക്",
+      evening: "വൈകുന്നേരം",
+      night: "രാത്രി",
+    },
     timeLabel: "സമയം",
     clockWord: "മണിക്ക്",
     dayOne: "ദിവസത്തേക്ക്",
@@ -168,6 +206,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       before: "जेवणापूर्वी",
       after: "जेवणानंतर",
       any: "जेवणासोबत किंवा त्याशिवाय",
+    },
+    dayPeriods: {
+      morning: "सकाळी",
+      afternoon: "दुपारी",
+      evening: "संध्याकाळी",
+      night: "रात्री",
     },
     timeLabel: "वेळ",
     clockWord: "वाजता",
@@ -191,6 +235,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "ଖାଇବା ପରେ",
       any: "ଖାଇବା ସହିତ କିମ୍ବା ବିନା",
     },
+    dayPeriods: {
+      morning: "ସକାଳ",
+      afternoon: "ମଧ୍ୟାହ୍ନ",
+      evening: "ସନ୍ଧ୍ୟା",
+      night: "ରାତି",
+    },
     timeLabel: "ସମୟ",
     clockWord: "ଟାରେ",
     dayOne: "ଦିନ ପାଇଁ",
@@ -212,6 +262,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       before: "ਖਾਣੇ ਤੋਂ ਪਹਿਲਾਂ",
       after: "ਖਾਣੇ ਤੋਂ ਬਾਅਦ",
       any: "ਖਾਣੇ ਨਾਲ ਜਾਂ ਬਿਨਾਂ",
+    },
+    dayPeriods: {
+      morning: "ਸਵੇਰੇ",
+      afternoon: "ਦੁਪਹਿਰ",
+      evening: "ਸ਼ਾਮ",
+      night: "ਰਾਤ",
     },
     timeLabel: "ਸਮਾਂ",
     clockWord: "ਵਜੇ",
@@ -235,6 +291,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "உணவுக்குப் பின்",
       any: "உணவுடன் அல்லது உணவின்றி",
     },
+    dayPeriods: {
+      morning: "காலை",
+      afternoon: "மதியம்",
+      evening: "மாலை",
+      night: "இரவு",
+    },
     timeLabel: "நேரம்",
     clockWord: "மணிக்கு",
     dayOne: "நாளுக்கு",
@@ -257,6 +319,12 @@ const TEMPLATE_CONFIGS: Partial<Record<SupportedLanguage, TemplateConfig>> = {
       after: "భోజనం తర్వాత",
       any: "భోజనంతో పాటు లేదా లేకుండా",
     },
+    dayPeriods: {
+      morning: "ఉదయం",
+      afternoon: "మధ్యాహ్నం",
+      evening: "సాయంత్రం",
+      night: "రాత్రి",
+    },
     timeLabel: "సమయం",
     clockWord: "గంటలకు",
     dayOne: "రోజు పాటు",
@@ -276,6 +344,34 @@ function resolveRouteLabel(config: TemplateConfig, route: string): string {
   return config.routes[lower] ?? route.trim();
 }
 
+function getDayPeriod(time: string): DayPeriodKey | null {
+  const match = /^([01]\d|2[0-3]):[0-5]\d$/.exec(time.trim());
+  if (!match) return null;
+  const hour = Number.parseInt(match[1], 10);
+  if (hour >= 4 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 16) return "afternoon";
+  if (hour >= 16 && hour < 20) return "evening";
+  return "night";
+}
+
+function formatTimes(
+  language: SupportedLanguage,
+  config: TemplateConfig,
+  times: string[],
+): string {
+  return times
+    .map((raw) => {
+      const time = raw.trim();
+      const period = getDayPeriod(time);
+      if (language === "en-IN") {
+        return period ? `${time} ${config.dayPeriods[period]}` : time;
+      }
+      const prefix = period ? `${config.dayPeriods[period]} ` : "";
+      return `${prefix}${time} ${config.clockWord}`;
+    })
+    .join(", ");
+}
+
 function renderDoseLine(
   language: SupportedLanguage,
   config: TemplateConfig,
@@ -285,14 +381,14 @@ function renderDoseLine(
   const dose = order.dose.trim();
   const route = resolveRouteLabel(config, order.route);
   const food = resolveFoodLabel(config, order.food);
-  const times = order.times.join(", ");
+  const times = formatTimes(language, config, order.times);
   const dayPhrase = order.days === 1 ? config.dayOne : config.dayOther;
 
   if (language === "en-IN") {
     return `Give ${drug} ${dose} ${route} ${food} ${config.timeLabel} ${times} for ${order.days} ${dayPhrase}.`;
   }
 
-  return `${drug} ${dose} ${route}, ${food}, ${config.timeLabel} ${times} ${config.clockWord}, ${order.days} ${dayPhrase} ${config.giveVerb}`;
+  return `${drug} ${dose} ${route}, ${food}, ${config.timeLabel} ${times}, ${order.days} ${dayPhrase} ${config.giveVerb}`;
 }
 
 const TEMPLATES: Partial<Record<SupportedLanguage, LanguageTemplate>> = Object.fromEntries(
