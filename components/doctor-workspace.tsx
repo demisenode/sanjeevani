@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { InstructionBuilder } from "@/components/instruction-builder";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import {
   VoiceOrderDictation,
@@ -64,9 +65,14 @@ export interface DoctorOrder {
 interface DoctorWorkspaceProps {
   patients: DoctorPatient[];
   orders: DoctorOrder[];
+  demoMode?: boolean;
 }
 
-export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
+export function DoctorWorkspace({
+  patients,
+  orders,
+  demoMode = false,
+}: DoctorWorkspaceProps) {
   const router = useRouter();
   const realtimeConnected = useRealtimeRefresh(
     ["medication_orders", "dose_events"],
@@ -644,6 +650,15 @@ export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
                 )}
               </CardContent>
             </Card>
+
+            <InstructionBuilder
+              key={`builder-${selectedPatient.id}`}
+              patientId={selectedPatient.id}
+              bedNumber={selectedPatient.bed_number}
+              preferredLanguage={selectedPatient.language}
+              activeOrderCount={activeOrders.length}
+              demoMode={demoMode}
+            />
           </div>
         ) : null}
       </div>

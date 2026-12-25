@@ -7,6 +7,7 @@ import {
   DAY1_SMOKE_AUDIO_PATH,
   SIGNED_URL_TTL_SECONDS,
 } from "@/lib/constants";
+import { isDemoMode } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
@@ -43,7 +44,11 @@ export default async function DoctorPage() {
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
       <div className="space-y-6">
-        <DoctorWorkspace patients={patients ?? []} orders={orders ?? []} />
+        <DoctorWorkspace
+          patients={patients ?? []}
+          orders={orders ?? []}
+          demoMode={isDemoMode()}
+        />
 
         <Card className="border-[#DCE5E4]">
           <CardHeader>
