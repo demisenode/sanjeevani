@@ -1,0 +1,115 @@
+# CodeRabbit configuration for Sanjeevani.
+# Reference: https://docs.coderabbit.ai/reference/configuration
+# Schema: https://www.coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  high_level_summary_in_walkthrough: false
+  review_status: true
+  review_details: true
+  collapse_walkthrough: false
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: true
+  suggested_reviewers: true
+  poem: false
+  in_progress_fortune: false
+  enable_prompt_for_ai_agents: true
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    ignore_title_keywords:
+      - "WIP"
+      - "DNM"
+      - "DO NOT MERGE"
+
+  path_filters:
+    - "!node_modules/**"
+    - "!.next/**"
+    - "!package-lock.json"
+    - "!tsconfig.tsbuildinfo"
+    - "!public/**"
+
+  path_instructions:
+    - path: "**/*.{ts,tsx}"
+      instructions: |
+        Project rules live in AGENTS.md, docs/SPEC.md and docs/TASKS.md. Check every change against them.
+        - SARVAM_API_KEY and SUPABASE_SECRET_KEY must stay server-side. Flag them in client components, NEXT_PUBLIC_* variables, logs, or committed files.
+        - No language model may write a dose, drug name, time or duration into patient-facing text. Those come from confirmed database fields and the fixed templates in lib/templates/*.
+        - Nothing may reach /b/[token] unless status is approved, approved_by is set, checks.ok is true, and the instruction is not stale.
+        - The family page and its APIs must never show diagnosis, full name or UHID.
+        - Order and dose state changes must go through the SQL RPCs (create_order, stop_order, dispense_order, record_dose), never direct table updates.
+        - Staff API routes must validate input with zod and check the caller's role via getStaffSession.
+        - No fake Sarvam responses: on any failure, show the error and a manual fallback (both required); never mock a success or omit either.
+        - Use invented patient data only and keep "Prototype, not for clinical use" visible on every screen.
+        - UI copy is plain, large and tablet/phone friendly; status colors are always paired with text.
+    - path: "app/api/**"
+      instructions: |
+        For staff API routes (all app/api/** routes except the public app/api/b/[token]/** family routes), verify getStaffSession role checks run before any database or Sarvam work, and that every body/query is validated with zod.
+        Public app/api/b/[token]/** family routes intentionally serve families without a staff login: do not require getStaffSession there; verify bedside token authentication, link expiry/revocation and rate limits using the helpers in lib/bedside.ts before any data access.
+        Never return secrets, service-role keys, full_name, UHID or diagnosis to public /b/[token] callers.
+    - path: "supabase/migrations/**"
+      instructions: |
+        Migrations are append-only; never edit an applied migration. Check RLS coverage on new tables and functions.
+        State transitions must keep role checks (auth.uid()) and the orders_stale trigger on instruction staleness.
+        Flag destructive or breaking schema changes for explicit human approval.
+    - path: "tests/**"
+      instructions: |
+        Tests should cover the safety gate, template rendering, role checks and validation schemas.
+        Flag tests that assert against mocked Sarvam network calls or weaken a safety invariant.
+    - path: "docs/**"
+      instructions: |
+        Keep TASKS.md checkboxes and SPEC.md contracts consistent with the implemented code.
+        Never document secrets or real patient data.
+
+  pre_merge_checks:
+    override_requested_reviewers_only: false
+    title:
+      mode: warning
+      requirements: "Concise conventional-style title describing the change (for example feat(day4): ...)."
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: "Sanjeevani safety invariants"
+        mode: error
+        uses_linked_issues: false
+        instructions: |
+          FAIL if the pull request does any of the following:
+          1. Lets a language model write or mutate a dose, drug name, time or duration in patient-facing text instead of confirmed database fields and fixed templates.
+          2. Sends instructions to /b/[token] that are not doctor-approved, stale, or whose safety checks.ok is false.
+          3. Exposes diagnosis, full name or UHID on the family page or in a public API.
+          4. Uses SARVAM_API_KEY or SUPABASE_SECRET_KEY in client-side code, NEXT_PUBLIC_ variables, logs, or committed files.
+          5. Performs an order or dose state change with a direct table update instead of the SQL RPCs.
+          6. Adds a staff API route without role checks or zod validation. (Public app/api/b/[token]/** family routes use bedside token auth instead of staff sessions.)
+          7. Fakes a Sarvam response on failure, or omits either the visible error or the manual fallback when a Sarvam call fails.
+          8. Edits an existing applied migration instead of adding a new one, unless the PR states human approval was given.
+          9. Activates, sends or publishes an extracted order before a doctor explicitly confirms it; extracted orders must remain drafts until doctor confirmation.
+          10. Uses real patient data, or removes the "Prototype, not for clinical use" notice from any screen.
+          Otherwise PASS.
+
+  tools:
+    eslint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    trufflehog:
+      enabled: true
+    markdownlint:
+      enabled: true
+    actionlint:
+      enabled: true
+
+chat:
+  auto_reply: true
+  art: false
