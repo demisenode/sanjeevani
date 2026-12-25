@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
-import { BEDSIDE_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
+import {
+  BEDSIDE_BUCKET,
+  LANGUAGE_LABELS,
+  SIGNED_URL_TTL_SECONDS,
+} from "@/lib/constants";
 import { isDemoMode } from "@/lib/env";
 import { draftInstructionSchema } from "@/lib/instructions";
 import { runSafetyGate, tamperFirstNumber } from "@/lib/safety-gate";
+import { synthesizeSpeechWav, translateTextChunked } from "@/lib/sarvam/client";
 import {
   TTS_DEFAULT_PACE,
   TTS_DEFAULT_VOICE,
   TTS_MODEL,
   computeTtsCacheKey,
-  synthesizeSpeechWav,
-  translateTextChunked,
   ttsCachePath,
-} from "@/lib/sarvam/client";
-import { renderFullSchedule } from "@/lib/templates";
+} from "@/lib/sarvam/tts";
+import {
+  hasNativeTemplate,
+  renderFullSchedule,
+  supportedTemplateLanguages,
+} from "@/lib/templates";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
@@ -44,6 +51,19 @@ export async function POST(request: Request) {
   }
 
   const { patientId, language, adviceEn, demoTamper } = parsed.data;
+
+  if (!hasNativeTemplate(language)) {
+    const supported = supportedTemplateLanguages()
+      .map((code) => `${LANGUAGE_LABELS[code]} (${code})`)
+      .join(", ");
+    return NextResponse.json(
+      {
+        error: `No fixed dose template is available for ${LANGUAGE_LABELS[language]} (${language}) yet. Supported instruction languages: ${supported}.`,
+      },
+      { status: 400 },
+    );
+  }
+
   const supabase = await createSupabaseServerClient();
 
   const { data: activeOrders, error: ordersError } = await supabase
@@ -113,79 +133,102 @@ export async function POST(request: Request) {
     drugNames: activeOrders.map((o) => o.drug_name),
   });
 
-  // Cache Bulbul TTS WAV in private bucket by SHA-256 of (model, voice, language, pace, text).
-  const audioHash = computeTtsCacheKey({
-    model: TTS_MODEL,
-    voice: TTS_DEFAULT_VOICE,
-    language,
-    pace: TTS_DEFAULT_PACE,
-    text: translated,
-  });
-  const audioPath = ttsCachePath(audioHash);
-
   const admin = createSupabaseAdminClient();
+
+  // Blocked drafts can never be published, so do not spend Bulbul credits on them.
+  let audioPath = "";
   let audioCacheHit = false;
 
-  const { data: existingList } = await admin.storage
-    .from(BEDSIDE_BUCKET)
-    .list("tts", { search: `${audioHash}.wav`, limit: 1 });
+  if (checks.ok) {
+    // Cache Bulbul TTS WAV in private bucket by SHA-256 of (model, voice, language, pace, text).
+    const audioHash = computeTtsCacheKey({
+      model: TTS_MODEL,
+      voice: TTS_DEFAULT_VOICE,
+      language,
+      pace: TTS_DEFAULT_PACE,
+      text: translated,
+    });
+    audioPath = ttsCachePath(audioHash);
 
-  if (existingList && existingList.some((item) => item.name === `${audioHash}.wav`)) {
-    audioCacheHit = true;
-  } else {
-    try {
-      const wavBuffer = await synthesizeSpeechWav({
-        text: translated,
-        languageCode: language,
-        pace: TTS_DEFAULT_PACE,
-      });
-      const { error: uploadError } = await admin.storage
-        .from(BEDSIDE_BUCKET)
-        .upload(audioPath, wavBuffer, {
-          contentType: "audio/wav",
-          upsert: true,
+    const { data: existingList } = await admin.storage
+      .from(BEDSIDE_BUCKET)
+      .list("tts", { search: `${audioHash}.wav`, limit: 1 });
+
+    if (existingList && existingList.some((item) => item.name === `${audioHash}.wav`)) {
+      audioCacheHit = true;
+    } else {
+      try {
+        const wavBuffer = await synthesizeSpeechWav({
+          text: translated,
+          languageCode: language,
+          pace: TTS_DEFAULT_PACE,
         });
-      if (uploadError) {
+        const { error: uploadError } = await admin.storage
+          .from(BEDSIDE_BUCKET)
+          .upload(audioPath, wavBuffer, {
+            contentType: "audio/wav",
+            upsert: true,
+          });
+        if (uploadError) {
+          return NextResponse.json(
+            { error: `Could not store bedside audio: ${uploadError.message}` },
+            { status: 500 },
+          );
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "TTS failed.";
         return NextResponse.json(
-          { error: `Could not store bedside audio: ${uploadError.message}` },
-          { status: 500 },
+          { error: `Sarvam TTS failed: ${message}. Draft not created.` },
+          { status: 502 },
         );
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "TTS failed.";
-      return NextResponse.json(
-        { error: `Sarvam TTS failed: ${message}. Draft not created.` },
-        { status: 502 },
-      );
     }
   }
 
-  const { data: latestRow } = await admin
-    .from("bedside_instructions")
-    .select("version")
-    .eq("patient_id", patientId)
-    .eq("language", language)
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // Retry on unique(patient_id, language, version) races from concurrent drafts.
+  const MAX_VERSION_RETRIES = 3;
+  let inserted: { id: string; version: number; status: string } | null = null;
+  let insertError: { message: string; code?: string } | null = null;
 
-  const nextVersion = (latestRow?.version ?? 0) + 1;
+  for (let attempt = 0; attempt < MAX_VERSION_RETRIES; attempt += 1) {
+    const { data: latestRow } = await admin
+      .from("bedside_instructions")
+      .select("version")
+      .eq("patient_id", patientId)
+      .eq("language", language)
+      .order("version", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  const { data: inserted, error: insertError } = await admin
-    .from("bedside_instructions")
-    .insert({
-      patient_id: patientId,
-      version: nextVersion,
-      language,
-      source_en: sourceEn,
-      translated,
-      back_translation: backTranslation,
-      checks,
-      audio_path: audioPath,
-      status: "draft",
-    })
-    .select("id, version, status")
-    .single();
+    const nextVersion = (latestRow?.version ?? 0) + 1;
+
+    const result = await admin
+      .from("bedside_instructions")
+      .insert({
+        patient_id: patientId,
+        version: nextVersion,
+        language,
+        source_en: sourceEn,
+        translated,
+        back_translation: backTranslation,
+        checks,
+        audio_path: audioPath,
+        status: "draft",
+      })
+      .select("id, version, status")
+      .single();
+
+    if (!result.error && result.data) {
+      inserted = result.data;
+      insertError = null;
+      break;
+    }
+
+    insertError = result.error;
+    if (result.error?.code !== "23505") {
+      break;
+    }
+  }
 
   if (insertError || !inserted) {
     return NextResponse.json(
@@ -194,9 +237,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: signed } = await admin.storage
-    .from(BEDSIDE_BUCKET)
-    .createSignedUrl(audioPath, SIGNED_URL_TTL_SECONDS);
+  const { data: signed } = audioPath
+    ? await admin.storage
+        .from(BEDSIDE_BUCKET)
+        .createSignedUrl(audioPath, SIGNED_URL_TTL_SECONDS)
+    : { data: null };
 
   return NextResponse.json(
     {

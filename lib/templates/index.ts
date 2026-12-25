@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from "../constants";
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "../constants";
 import { enTemplate } from "./en-IN";
 import { hiTemplate } from "./hi-IN";
 import { taTemplate } from "./ta-IN";
@@ -12,8 +12,17 @@ const TEMPLATES: Partial<Record<SupportedLanguage, LanguageTemplate>> = {
   "ta-IN": taTemplate,
 };
 
+/**
+ * True only for languages with a fixed deterministic dose template in this repo.
+ * Languages without a template must NOT be offered for instruction drafting:
+ * falling back to English schedule lines mislabels and mis-speaks them.
+ */
 export function hasNativeTemplate(language: SupportedLanguage): boolean {
   return Boolean(TEMPLATES[language]);
+}
+
+export function supportedTemplateLanguages(): SupportedLanguage[] {
+  return SUPPORTED_LANGUAGES.filter((language) => hasNativeTemplate(language));
 }
 
 export function getTemplate(language: SupportedLanguage): LanguageTemplate {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SUPPORTED_LANGUAGES } from "./constants";
+import { renderFullSchedule, type TemplateOrder } from "./templates";
 
 export const draftInstructionSchema = z.object({
   patientId: z.uuid("Invalid patient ID."),
@@ -14,3 +15,16 @@ export const publishInstructionSchema = z.object({
 
 export type DraftInstructionInput = z.infer<typeof draftInstructionSchema>;
 export type PublishInstructionInput = z.infer<typeof publishInstructionSchema>;
+
+/**
+ * Checks whether the English source stored on a draft still matches the patient's
+ * current active orders. Used by publish as a second layer beside the DB stale trigger.
+ */
+export function draftSourceMatchesActiveOrders(
+  sourceEn: string,
+  activeOrders: TemplateOrder[],
+): boolean {
+  if (activeOrders.length === 0) return false;
+  const scheduleEn = renderFullSchedule(activeOrders, "en-IN");
+  return sourceEn === scheduleEn || sourceEn.startsWith(`${scheduleEn}\n`);
+}
