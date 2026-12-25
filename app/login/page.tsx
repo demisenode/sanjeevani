@@ -2,6 +2,7 @@
 
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,26 @@ const DEMO_EMAILS = [
 
 const DEMO_PASSWORD = "SanjeevaniDemo!2026";
 
+type LoginPhase = "idle" | "signing_in" | "checking_role" | "redirecting";
+
+const PHASE_COPY: Record<Exclude<LoginPhase, "idle">, { button: string; hint: string; progress: string }> = {
+  signing_in: {
+    button: "Signing in...",
+    hint: "Verifying credentials...",
+    progress: "w-1/3",
+  },
+  checking_role: {
+    button: "Checking role...",
+    hint: "Confirming ward access...",
+    progress: "w-2/3",
+  },
+  redirecting: {
+    button: "Opening ward...",
+    hint: "Loading your workspace...",
+    progress: "w-11/12",
+  },
+};
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,38 +51,53 @@ function LoginForm() {
       ? "Account has no staff role assigned. Contact admin."
       : null,
   );
-  const [loading, setLoading] = useState(false);
+  const [phase, setPhase] = useState<LoginPhase>("idle");
+  const isBusy = phase !== "idle";
+  const activeCopy = phase === "idle" ? null : PHASE_COPY[phase];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy) return;
     setError(null);
-    setLoading(true);
+    setPhase("signing_in");
 
+    let navigating = false;
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
       if (signInError) {
         setError(signInError.message);
         return;
       }
 
-      const { data: roleData, error: roleError } = await supabase.rpc("my_role");
-      if (roleError || !isUserRole(roleData)) {
-        await supabase.auth.signOut();
-        setError("Account has no staff role assigned.");
-        return;
+      // Routing hint only; server pages verify fresh role from staff_profiles.
+      const metaRole = signInData.user?.app_metadata?.role;
+      let role: unknown = isUserRole(metaRole) ? metaRole : null;
+      if (!role) {
+        setPhase("checking_role");
+        const { data: roleData, error: roleError } = await supabase.rpc("my_role");
+        if (roleError || !isUserRole(roleData)) {
+          await supabase.auth.signOut();
+          setError("Account has no staff role assigned.");
+          return;
+        }
+        role = roleData;
       }
 
-      router.replace(resolvePostLoginRedirect(roleData));
-      router.refresh();
+      navigating = true;
+      setPhase("redirecting");
+      router.replace(resolvePostLoginRedirect(isUserRole(role) ? role : null));
     } catch {
       setError("Unable to sign in right now. Check connection and try again.");
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setPhase("idle");
+      }
     }
   }
 
@@ -76,7 +112,7 @@ function LoginForm() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isBusy}>
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-semibold text-[#102A2E]">
             Email
@@ -87,6 +123,7 @@ function LoginForm() {
             type="email"
             autoComplete="email"
             required
+            disabled={isBusy}
             className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
             placeholder="doctor@sanjeevani.demo"
             value={email}
@@ -104,6 +141,7 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
+            disabled={isBusy}
             className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -116,14 +154,36 @@ function LoginForm() {
           </Alert>
         ) : null}
 
-        <Button
-          type="submit"
-          size="lg"
-          className="h-14 w-full rounded-xl text-base font-semibold"
-          disabled={loading}
-        >
-          {loading ? "Signing in..." : "Sign in"}
-        </Button>
+        <div className="space-y-2.5">
+          <Button
+            type="submit"
+            size="lg"
+            className="h-14 w-full rounded-xl text-base font-semibold disabled:opacity-90"
+            disabled={isBusy}
+          >
+            {activeCopy ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                {activeCopy.button}
+              </>
+            ) : (
+              "Sign in"
+            )}
+          </Button>
+
+          {activeCopy ? (
+            <div role="status" aria-live="polite" className="space-y-1.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DCE5E4]">
+                <div
+                  className={`h-full rounded-full bg-[#0B5CAD] transition-all duration-300 ease-out animate-pulse ${activeCopy.progress}`}
+                />
+              </div>
+              <p className="text-center text-xs font-medium text-[#0F3D6E]">
+                {activeCopy.hint}
+              </p>
+            </div>
+          ) : null}
+        </div>
       </form>
 
       <div className="space-y-3 pt-2">
@@ -137,6 +197,7 @@ function LoginForm() {
               key={role.label}
               type="button"
               variant="outline"
+              disabled={isBusy}
               className="h-12 rounded-xl font-semibold"
               onClick={() => {
                 setEmail(role.email);

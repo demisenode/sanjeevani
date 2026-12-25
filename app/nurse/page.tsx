@@ -3,11 +3,13 @@ import { type NurseClinicalNote } from "@/components/nurse-clinical-notes";
 import { NurseQuestionsInbox, type InboxQuestion } from "@/components/nurse-questions-inbox";
 import { NurseWorkspace, type NurseDose } from "@/components/nurse-workspace";
 import { StaffShell } from "@/components/staff-shell";
+import { roleHomePath } from "@/lib/auth";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
 export default async function NursePage() {
   const session = await getStaffSession();
-  if (!session || session.role !== "nurse") redirect("/login");
+  if (!session) redirect("/login");
+  if (session.role !== "nurse") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();
   const [

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { DoctorWorkspace } from "@/components/doctor-workspace";
 import { StaffShell } from "@/components/staff-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { roleHomePath } from "@/lib/auth";
 import {
   BEDSIDE_BUCKET,
   DAY1_SMOKE_AUDIO_PATH,
@@ -11,29 +12,51 @@ import { isDemoMode } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
-export default async function DoctorPage() {
+export default async function DoctorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ smoke?: string }>;
+}) {
   const session = await getStaffSession();
-  if (!session || session.role !== "doctor") redirect("/login");
+  if (!session) redirect("/login");
+  if (session.role !== "doctor") redirect(roleHomePath(session.role));
 
+  const showSmokeCheck = (await searchParams).smoke === "1";
   const supabase = await createSupabaseServerClient();
-  const [{ data: patients }, { data: orders }, { data: guideRows }] = await Promise.all([
-    supabase
-      .from("patients")
-      .select("id, bed_number, full_name, age, language, allergies, uhid")
-      .eq("status", "admitted")
-      .order("bed_number"),
-    supabase
-      .from("medication_orders")
-      .select(
-        "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
-      )
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("bedside_instructions")
-      .select("patient_id, language, status, approved_by")
-      .in("status", ["stale", "approved"])
-      .not("approved_by", "is", null),
-  ]);
+  const smokeAudioPromise = showSmokeCheck
+    ? (async () => {
+        try {
+          const admin = createSupabaseAdminClient();
+          const { data: signed } = await admin.storage
+            .from(BEDSIDE_BUCKET)
+            .createSignedUrl(DAY1_SMOKE_AUDIO_PATH, SIGNED_URL_TTL_SECONDS);
+          return signed?.signedUrl ?? null;
+        } catch {
+          return null;
+        }
+      })()
+    : Promise.resolve(null);
+
+  const [{ data: patients }, { data: orders }, { data: guideRows }, smokeAudioUrl] =
+    await Promise.all([
+      supabase
+        .from("patients")
+        .select("id, bed_number, full_name, age, language, allergies, uhid")
+        .eq("status", "admitted")
+        .order("bed_number"),
+      supabase
+        .from("medication_orders")
+        .select(
+          "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
+        )
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("bedside_instructions")
+        .select("patient_id, language, status, approved_by")
+        .in("status", ["stale", "approved"])
+        .not("approved_by", "is", null),
+      smokeAudioPromise,
+    ]);
 
   const approvedGuideKeys = new Set(
     (guideRows ?? [])
@@ -48,17 +71,6 @@ export default async function DoctorPage() {
     )
     .map((guide) => ({ patient_id: guide.patient_id, language: guide.language }));
 
-  let smokeAudioUrl: string | null = null;
-  try {
-    const admin = createSupabaseAdminClient();
-    const { data: signed } = await admin.storage
-      .from(BEDSIDE_BUCKET)
-      .createSignedUrl(DAY1_SMOKE_AUDIO_PATH, SIGNED_URL_TTL_SECONDS);
-    smokeAudioUrl = signed?.signedUrl ?? null;
-  } catch {
-    smokeAudioUrl = null;
-  }
-
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
       <div className="space-y-6">
@@ -69,30 +81,32 @@ export default async function DoctorPage() {
           demoMode={isDemoMode()}
         />
 
-        <Card className="border-[#DCE5E4]">
-          <CardHeader>
-            <CardTitle className="text-lg">Hindi audio check (Day 1)</CardTitle>
-            <CardDescription>
-              Served from private bucket <code>{BEDSIDE_BUCKET}</code> via 10-minute signed URL.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {smokeAudioUrl ? (
-              <div className="space-y-3 rounded-xl bg-[#E6F2F2] p-4">
-                <audio controls preload="metadata" src={smokeAudioUrl} className="w-full" />
-                <p className="text-xs text-[#4A6467]">
-                  Generated with Sarvam Bulbul TTS (hi-IN, pace 0.85) by{" "}
-                  <code>scripts/smoke.ts</code>.
+        {showSmokeCheck ? (
+          <Card className="border-[#DCE5E4]">
+            <CardHeader>
+              <CardTitle className="text-lg">Hindi audio check (Day 1)</CardTitle>
+              <CardDescription>
+                Served from private bucket <code>{BEDSIDE_BUCKET}</code> via 10-minute signed URL.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {smokeAudioUrl ? (
+                <div className="space-y-3 rounded-xl bg-[#E6F2F2] p-4">
+                  <audio controls preload="metadata" src={smokeAudioUrl} className="w-full" />
+                  <p className="text-xs text-[#4A6467]">
+                    Generated with Sarvam Bulbul TTS (hi-IN, pace 0.85) by{" "}
+                    <code>scripts/smoke.ts</code>.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-[#4A6467]">
+                  No smoke audio uploaded yet. Run <code>npm run smoke</code> to generate and upload{" "}
+                  <code>{DAY1_SMOKE_AUDIO_PATH}</code>.
                 </p>
-              </div>
-            ) : (
-              <p className="text-sm text-[#4A6467]">
-                No smoke audio uploaded yet. Run <code>npm run smoke</code> to generate and upload{" "}
-                <code>{DAY1_SMOKE_AUDIO_PATH}</code>.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </StaffShell>
   );

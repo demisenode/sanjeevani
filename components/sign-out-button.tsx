@@ -12,10 +12,21 @@ export function SignOutButton() {
 
   async function handleSignOut() {
     setLoading(true);
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    router.replace("/login");
-    router.refresh();
+    let navigating = false;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setLoading(false);
+        return;
+      }
+      navigating = true;
+      router.replace("/login");
+    } finally {
+      if (!navigating) {
+        setLoading(false);
+      }
+    }
   }
 
   return (
