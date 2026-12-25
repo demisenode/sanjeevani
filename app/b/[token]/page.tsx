@@ -1,21 +1,9 @@
 import { PrototypeBanner } from "@/components/prototype-banner";
-import {
-  FamilyBedsideView,
-  type FamilyApprovedGuide,
-} from "@/components/family-bedside-view";
+import { FamilyBedsideView } from "@/components/family-bedside-view";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  hashBedsideToken,
-  isBedsideLinkActive,
-  splitApprovedLines,
-} from "@/lib/bedside";
-import {
-  APP_NAME,
-  BEDSIDE_BUCKET,
-  SIGNED_URL_TTL_SECONDS,
-  type SupportedLanguage,
-} from "@/lib/constants";
-import { canFamilyViewInstruction } from "@/lib/safety-gate";
+import { hashBedsideToken, isBedsideLinkActive } from "@/lib/bedside";
+import { APP_NAME } from "@/lib/constants";
+import { loadFamilyGuides } from "@/lib/family-guides";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -79,48 +67,10 @@ export default async function FamilyBedsidePage({
   }
 
   // Strictly fetch bed_number ONLY — never diagnosis, full name, or UHID.
-  const [{ data: patient }, { data: instructionRows }] = await Promise.all([
+  const [{ data: patient }, guides] = await Promise.all([
     admin.from("patients").select("bed_number").eq("id", link.patient_id).single(),
-    admin
-      .from("bedside_instructions")
-      .select("language, translated, audio_path, status, approved_by, approved_at, checks")
-      .eq("patient_id", link.patient_id)
-      .eq("status", "approved")
-      .not("approved_by", "is", null)
-      .order("approved_at", { ascending: false }),
+    loadFamilyGuides(link.patient_id),
   ]);
-
-  // Keep only the latest approved, safety-checked instruction per language.
-  const seenLangs = new Set<string>();
-  const guides: FamilyApprovedGuide[] = [];
-
-  for (const row of instructionRows ?? []) {
-    if (seenLangs.has(row.language)) continue;
-    const checksOk = (row.checks as { ok?: unknown } | null)?.ok === true;
-    if (
-      !canFamilyViewInstruction({
-        status: row.status,
-        approvedBy: row.approved_by,
-        checksOk,
-      })
-    ) {
-      continue;
-    }
-    seenLangs.add(row.language);
-    let audioUrl: string | null = null;
-    if (row.audio_path) {
-      const { data: signed } = await admin.storage
-        .from(BEDSIDE_BUCKET)
-        .createSignedUrl(row.audio_path, SIGNED_URL_TTL_SECONDS);
-      audioUrl = signed?.signedUrl ?? null;
-    }
-    guides.push({
-      language: row.language as SupportedLanguage,
-      lines: splitApprovedLines(row.translated),
-      audioUrl,
-      approvedAt: row.approved_at,
-    });
-  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EEF2F6]">
