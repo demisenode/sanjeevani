@@ -55,10 +55,15 @@ In busy Indian hospital wards, medication instructions often break down between 
 
 ## Demo Videos
 
-| Demo | Format | Length | File |
-| --- | --- | --- | --- |
-| **Detailed Demo** — Full end-to-end walkthrough (voice order, safety gate block & pass, realtime sync, family QR, language switch, danger-word escalation) | `1920×1080` (16:9) | `95s` | [sanjeevani-demo-detailed.mp4](docs/demos/sanjeevani-demo-detailed.mp4) (`33.1 MB`) |
-| **Quick Demo** — Short vertical showcase | `1080×1920` (9:16) | `33s` | [sanjeevani-demo-quick.mp4](docs/demos/sanjeevani-demo-quick.mp4) (`12.5 MB`) |
+### Detailed Demo (`95s` · `16:9` landscape)
+Full end-to-end walkthrough: voice order, safety gate block & pass, realtime sync, family QR, language switch, and danger-word escalation.
+
+https://github.com/user-attachments/assets/e3fc35f3-74f4-46f4-9b62-10e0b7412326
+
+### Quick Demo (`33s` · `9:16` vertical)
+Short vertical showcase.
+
+https://github.com/user-attachments/assets/ea60334c-5022-414b-96a5-e644e836d66f
 
 ---
 
