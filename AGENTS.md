@@ -30,8 +30,13 @@ Read the docs that match the installed version. Do not code from memory of older
 8. Never fake a Sarvam response in the app. If a call fails, show the error and a manual fallback.
 
 ## How to work
+- **Always Plan & Find first before implementation.** Read the relevant code, docs, and schema to locate existing helpers and constraints before writing a plan or editing files.
+- **Work from GitHub Issues & PRs.** For every task/slice:
+  1. Ensure a GitHub Issue exists with goal, plan, files, and acceptance checks (create one if missing).
+  2. Branch from `main` (e.g. `feat/issue-2-voice-extract` or `fix/issue-1-qa`).
+  3. Implement in small verified slices: `typecheck`, `lint`, `test`, `build`, browser check where relevant.
+  4. Push the branch and open a PR referencing `Closes #<issue>` (never push feature work directly to `main`).
 - Before each task, say what you will change and how you will check it. Then do it.
-- Small slices. After each: typecheck, lint, build, try it in the browser, commit.
 - Check Sarvam calls against the installed skills and docs.sarvam.ai; SDK names change.
 - Validate every route input with zod and check the caller's role.
 - Ask me before: deleting data, changing the schema, adding a paid service, or cutting a feature.
