@@ -20,6 +20,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
+import {
+  NurseClinicalNotes,
+  type NurseClinicalNote,
+} from "@/components/nurse-clinical-notes";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
 import {
   formatDateTimeIST,
@@ -56,12 +60,17 @@ export interface NurseDose {
 interface NurseWorkspaceProps {
   patients: NursePatient[];
   doses: NurseDose[];
+  clinicalNotes?: NurseClinicalNote[];
 }
 
-export function NurseWorkspace({ patients, doses }: NurseWorkspaceProps) {
+export function NurseWorkspace({
+  patients,
+  doses,
+  clinicalNotes = [],
+}: NurseWorkspaceProps) {
   const router = useRouter();
   const realtimeConnected = useRealtimeRefresh(
-    ["medication_orders", "dose_events"],
+    ["medication_orders", "dose_events", "clinical_notes"],
     "nurse-ward-updates",
   );
 
@@ -264,7 +273,8 @@ export function NurseWorkspace({ patients, doses }: NurseWorkspaceProps) {
       </section>
 
       {selectedPatient ? (
-        <Card className="border-[#DCE5E4]">
+        <>
+          <Card className="border-[#DCE5E4]">
           <CardHeader>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -483,6 +493,16 @@ export function NurseWorkspace({ patients, doses }: NurseWorkspaceProps) {
             ) : null}
           </CardContent>
         </Card>
+          <NurseClinicalNotes
+            key={`notes-${selectedPatient.id}`}
+            patient={{
+              id: selectedPatient.id,
+              bed_number: selectedPatient.bed_number,
+              full_name: selectedPatient.full_name,
+            }}
+            notes={clinicalNotes}
+          />
+        </>
       ) : null}
     </div>
   );

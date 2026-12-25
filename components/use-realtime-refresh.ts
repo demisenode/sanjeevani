@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type RealtimeTable = "medication_orders" | "dose_events" | "questions" | "bedside_instructions";
+type RealtimeTable =
+  | "medication_orders"
+  | "dose_events"
+  | "clinical_notes"
+  | "questions"
+  | "bedside_instructions";
 
 export function useRealtimeRefresh(tables: RealtimeTable[], channelName: string): boolean {
   const router = useRouter();

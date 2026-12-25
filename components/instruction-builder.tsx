@@ -145,8 +145,8 @@ export function InstructionBuilder({
             </CardTitle>
             <CardDescription className="mt-1">
               Drug names, doses, routes, times, and days come only from fixed templates. Only extra
-              English advice is translated by Mayura. Languages without a reviewed fixed template
-              stay disabled until native review.
+              English advice is translated by Mayura. All 11 supported languages now have fixed
+              templates (non-English drafts remain pending native-speaker review).
             </CardDescription>
           </div>
           {draft ? (
@@ -196,7 +196,7 @@ export function InstructionBuilder({
               <p className="text-xs font-medium text-[#92400E]">
                 Preferred language{" "}
                 {LANGUAGE_LABELS[preferredLanguage as SupportedLanguage] ?? preferredLanguage} has no
-                fixed dose template yet, so it is disabled here. Choose Hindi, English, or Tamil.
+                fixed dose template yet. Choose a language from the list above.
               </p>
             ) : null}
           </div>

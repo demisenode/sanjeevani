@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SUPPORTED_LANGUAGES } from "../lib/constants";
 import {
   getTemplate,
   hasNativeTemplate,
@@ -40,13 +41,46 @@ test("ta-IN template preserves drug name, dose, times, and days verbatim", () =>
   assert.ok(line.includes("5 நாட்களுக்கு"));
 });
 
-test("unreviewed languages fall back to deterministic en-IN template", () => {
-  assert.equal(hasNativeTemplate("hi-IN"), true);
-  assert.equal(hasNativeTemplate("ta-IN"), true);
-  assert.equal(hasNativeTemplate("bn-IN"), false);
-  assert.equal(getTemplate("bn-IN").language, "en-IN");
+test("all 8 additional languages have fixed templates preserving confirmed fields verbatim", () => {
+  const additional = ["bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "te-IN"] as const;
+  for (const language of additional) {
+    assert.equal(hasNativeTemplate(language), true, `${language} should have a template`);
+    const template = getTemplate(language);
+    assert.equal(template.language, language);
+    assert.ok(template.heading.length > 0, `${language} heading should not be empty`);
+
+    const [line] = renderDoseLines([sampleOrder], language);
+    assert.ok(line.includes("Paracetamol"), `${language} should preserve drug name`);
+    assert.ok(line.includes("500 mg"), `${language} should preserve dose`);
+    assert.ok(line.includes("08:00, 20:00"), `${language} should preserve times with ASCII digits`);
+    assert.ok(line.includes("5"), `${language} should preserve day count with ASCII digits`);
+    assert.ok(!line.includes("Give "), `${language} should not fall back to English`);
+  }
 });
 
-test("instruction drafting is limited to languages with fixed templates", () => {
-  assert.deepEqual(supportedTemplateLanguages(), ["hi-IN", "en-IN", "ta-IN"]);
+test("every supported language has a fixed template and no unreviewed fallback is needed", () => {
+  assert.deepEqual(supportedTemplateLanguages(), [...SUPPORTED_LANGUAGES]);
+  for (const language of SUPPORTED_LANGUAGES) {
+    assert.equal(hasNativeTemplate(language), true);
+    assert.equal(getTemplate(language).language, language);
+  }
+});
+
+test("route and food labels render for every language", () => {
+  const routes = ["Oral", "IV", "IM", "SC", "Topical", "Inhaled"];
+  const foods = ["before", "after", "any"];
+  for (const language of SUPPORTED_LANGUAGES) {
+    for (const route of routes) {
+      for (const food of foods) {
+        const [line] = renderDoseLines(
+          [{ ...sampleOrder, route, food, days: 1 }],
+          language,
+        );
+        assert.ok(line.includes("Paracetamol"));
+        assert.ok(line.includes("500 mg"));
+        assert.ok(line.includes("08:00, 20:00"));
+        assert.ok(line.includes("1"));
+      }
+    }
+  }
 });
