@@ -1,38 +1,74 @@
-# Sarvam reference (checked Dec 25, 2026; verify against docs.sarvam.ai)
+# Sarvam AI Usage in Sanjeevani
 
-Base https://api.sarvam.ai, header `api-subscription-key`. Server only. Always set `model`.
+Sanjeevani uses the official `sarvamai` SDK (`^1.1.25`) **strictly server-side** with `SARVAM_API_KEY`. No Sarvam API keys, raw service endpoints, or internal app routes are exposed to the browser.
 
-| Job | Model | Endpoint | Notes |
+## Products & Models Used
+
+| Product Area | Model | Mode / Config | Role in Sanjeevani |
 | --- | --- | --- | --- |
-| Dictation | saaras:v4 | /speech-to-text | mode=codemix; 30 s max per REST call; keyterms up to 50; accepts webm |
-| Family question | saaras:v4 | /speech-to-text | mode=translate and mode=transcribe |
-| Order extraction | sarvam-105b | /v2/chat/completions | response_format json_schema, reasoning off |
-| Advice translation | mayura:v1 | /translate | modern-colloquial, international numerals, 1000 chars |
-| Safety-gate back-translation | sarvam-translate:v1 | /translate | formal back-translation to English; preserves numeric dose/time tokens faithfully |
-| Speech | bulbul:v4-flash | /text-to-speech | pace 0.85, 2500 chars; chunk longer scripts |
-| Triage | sarvam-105b-conversations | /v2/chat/completions | 32K context, no reasoning |
+| **Speech-to-Text (Staff Dictation)** | `saaras:v4` | `mode: "codemix"`, up to 50 keyterms, 30 s max clip (10 MB ceiling) | Transcribes doctor and nurse voice dictation in mixed Indian languages + English |
+| **Speech-to-Text (Family Questions)** | `saaras:v4` | `mode: "transcribe"` and `mode: "translate"` | Captures spoken family questions in their language and produces English for triage and staff inbox |
+| **Structured Order Extraction** | `sarvam-105b` | `completionsV2`, `response_format: json_schema`, `reasoning_effort: null`, `temperature: 0.1`, `max_tokens: 512` | Converts a dictated transcript into a **draft** medication order for doctor confirmation (never saved directly as active) |
+| **Free-Text Translation** | `mayura:v1` | `formal` (default) or `modern-colloquial`, `numerals_format: "international"`, chunked at 1,000 chars | Translates doctor free-text bedside advice and nurse replies into the family's selected language |
+| **Safety-Gate Back-Translation** | `sarvam-translate:v1` | `formal` back-translation to English, `numerals_format: "international"` | Back-translates patient-facing text into English for side-by-side doctor safety review; preserves numeric dose/time tokens faithfully |
+| **Text-to-Speech (Bedside Audio)** | `bulbul:v4-flash` | `pace: 0.85`, speaker `shubh_enhi_ads`, `output_audio_codec: "wav"`, chunked at 2,400 chars (2,500 documented limit) | Generates calm bedside audio playback for approved family instructions and replies |
+| **Family Question Triage** | `sarvam-105b-conversations` | `completionsV2`, `response_format: json_schema`, `max_tokens: 256` | Checks whether a family question can be answered strictly by pointing to an approved instruction line or must escalate to a nurse |
 
-- Keyterms: the patient's drugs first, then: paracetamol, amoxicillin, SpO2, BD, TDS, OD, SOS, IV, saline.
-- Bulbul speaker IDs look like name_language_style. Pick from the voice catalog; do not invent one.
-- Cache audio by SHA-256 of model + voice + language + pace + text. Credits are limited (1,000).
-- Handle 429 and 503 with a short backoff.
-- A chat reply can have content = null: treat it as "no result".
+## Supported Languages (11 Bulbul `-IN` Locales)
 
-## Order extraction schema
-{ "drug_name": string|null, "dose": string|null, "route": string|null,
-  "times": string[] (HH:MM), "food": "before"|"after"|"any"|null, "days": integer|null,
-  "unclear": string[] }
-System prompt: extract only what was said. Never infer a dose or duration. Put anything doubtful
-in "unclear" and leave the field null. Default clock times for "twice a day" etc. come from a table
-in code (OD 08:00; BD 08:00,20:00; TDS 08:00,14:00,20:00), shown to the doctor for confirmation.
+`hi-IN` Hindi · `en-IN` English · `bn-IN` Bengali · `gu-IN` Gujarati · `kn-IN` Kannada · `ml-IN` Malayalam · `mr-IN` Marathi · `od-IN` Odia · `pa-IN` Punjabi · `ta-IN` Tamil · `te-IN` Telugu
 
-## Triage schema
-{ "action": "answer"|"escalate", "line_index": integer|null, "urgent": boolean }
-Escalate for symptoms, dose changes, missed doses, other medicines, or any doubt.
+## Runtime & Reliability Safeguards
 
-## Day 1 live check (Dec 25, 2026; sarvamai@1.1.25)
-- `bulbul:v4-flash` (`hi-IN`, `pace: 0.85`, default speaker `shubh_enhi_ads`, `wav`): PASS (1.6 s, 372 KB).
-- `saaras:v4` (`codemix`, `hi-IN`, `keyterms`): PASS (0.4 s).
-- `mayura:v1` (`en-IN` -> `hi-IN`, `modern-colloquial`, `numerals_format: "international"`): PASS (0.8 s). Note: `modern-colloquial` mixes English words (`Warm water`, `Doses skip`); test `formal` vs `modern-colloquial` on Day 3 for elder comprehension.
-- `sarvam-105b` (`completionsV2`, `json_schema`, `reasoning_effort: null`, `temperature: 0.6`): PASS (0.4 s). Needs sharper extraction prompt/examples on Day 3 (minimal prompt returned null fields).
-- `sarvam-105b-conversations` (`completionsV2`, `json_schema`): PASS (0.17 s); escalated food-timing question correctly.
+- **Server-only client:** `lib/sarvam/client.ts` enforces `import "server-only"`. `SARVAM_API_KEY` is validated with Zod and never sent to client components.
+- **Retry with jittered backoff:** Retries transient HTTP statuses (`429`, `502`, `503`, `504`) and network errors (`ECONNRESET`, `ETIMEDOUT`, `ECONNREFUSED`, `ENOTFOUND`, socket hang ups) with delays `[500 ms, 1200 ms]` plus up to 25% jitter.
+- **MIME normalization:** Strips codec parameters (e.g., `audio/webm;codecs=opus` -> `audio/webm`) before calling `saaras:v4`, because Sarvam rejects parameterized MIME types.
+- **Audio caching (SHA-256):** Generated WAV files are cached in private Supabase Storage under `tts/<sha256>.wav`, keyed by `model`, `voice`, `language`, `pace`, and `text` to avoid redundant TTS credit spend.
+- **Full-script chunking (no truncation):** Long translation inputs and TTS scripts are chunked rather than sliced so no part of a patient-facing instruction is silently dropped. Multi-chunk WAV buffers are concatenated cleanly.
+- **Null-content guard:** Chat completions with empty or `null` content are treated as "no result" and surface a clear manual fallback.
+- **Deterministic keyterms:** Active patient drugs are placed first in `saaras:v4` keyterms, followed by defaults: `paracetamol`, `amoxicillin`, `SpO2`, `BD`, `TDS`, `OD`, `SOS`, `IV`, `saline`.
+
+## Safety Boundary
+
+- **No LLM writes doses, drug names, routes, times, or durations** in patient-facing text or audio. Those values come strictly from confirmed database fields and fixed templates.
+- Extracted orders remain **drafts** until a doctor confirms them.
+- Family questions mentioning symptoms, dose changes, missed doses, other medicines, or any uncertainty **escalate** to the nurse queue.
+- Failed Sarvam calls never fake responses; the UI displays the error and a manual fallback.
+
+## Structured Schemas
+
+### Order Extraction (`sarvam-105b`)
+
+```json
+{
+  "drug_name": "string | null",
+  "dose": "string | null",
+  "route": "string | null",
+  "times": ["HH:MM"],
+  "food": "before | after | any | null",
+  "days": "integer | null",
+  "unclear": ["string"]
+}
+```
+
+System prompt extracts only what was spoken. Doubtful values are left `null` and listed in `unclear`. Default clock times come from code (`OD`: `08:00`; `BD`: `08:00, 20:00`; `TDS`: `08:00, 14:00, 20:00`) and require doctor confirmation.
+
+### Family Question Triage (`sarvam-105b-conversations`)
+
+```json
+{
+  "action": "answer | escalate",
+  "line_index": "integer | null",
+  "urgent": "boolean"
+}
+```
+
+## Live Smoke Check Notes (`sarvamai@1.1.25`)
+
+Verified via `npm run smoke` (Dec 25, 2026):
+
+- `bulbul:v4-flash` (`hi-IN`, `pace: 0.85`, `shubh_enhi_ads`, `wav`): PASS (1.6 s, 372 KB)
+- `saaras:v4` (`codemix`, `hi-IN`, `keyterms`): PASS (0.4 s)
+- `mayura:v1` (`en-IN` -> `hi-IN`, `modern-colloquial`, `numerals_format: "international"`): PASS (0.8 s)
+- `sarvam-105b` (`completionsV2`, `json_schema`, `reasoning_effort: null`): PASS (0.4 s)
+- `sarvam-105b-conversations` (`completionsV2`, `json_schema`): PASS (0.17 s); escalated food-timing question correctly

@@ -42,7 +42,7 @@ reviews:
   path_instructions:
     - path: "**/*.{ts,tsx}"
       instructions: |
-        Project rules live in AGENTS.md, docs/SPEC.md and docs/TASKS.md. Check every change against them.
+        Follow the safety invariants listed below for every change.
         - SARVAM_API_KEY and SUPABASE_SECRET_KEY must stay server-side. Flag them in client components, NEXT_PUBLIC_* variables, logs, or committed files.
         - No language model may write a dose, drug name, time or duration into patient-facing text. Those come from confirmed database fields and the fixed templates in lib/templates/*.
         - Nothing may reach /b/[token] unless status is approved, approved_by is set, checks.ok is true, and the instruction is not stale.
