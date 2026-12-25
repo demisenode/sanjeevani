@@ -13,13 +13,13 @@ Done when: live URL, three logins work, a Hindi audio file plays. (Live URL veri
 Done when: two devices update without refresh.
 
 ## Day 3, Dec 27: AI pipeline
-- [ ] Mic recorder, transcribe, extract, confirm
-- [ ] Templates, safety gate, audio, publish, tests
-Done when: a spoken order becomes approved audio; an altered number blocks publishing.
+- [x] Mic recorder, transcribe, extract, confirm (PR #10)
+- [x] Templates, safety gate, audio, publish, tests (PR #11, PR #12)
+Done when: a spoken order becomes approved audio; an altered number blocks publishing. (Code + 44/44 unit tests + build verified; live QA pending in #1/#8.)
 
 ## Day 4, Dec 28: family side
-- [ ] QR, /b/[token], ask, escalate, nurse reply, vitals
-Done when: a question from a real phone appears on the nurse screen.
+- [x] QR, /b/[token], ask, escalate, nurse reply (migration `0002_day4_gaps.sql` pushed, PR #13; vitals/handoff deferred per cut order)
+Done when: a question from a real phone appears on the nurse screen. (Code + build verified; live phone QA pending in #8.)
 
 ## Day 5, Dec 29: ship
 - [ ] Freeze features by noon, test on phone and desktop, README, demo video, submit by evening
