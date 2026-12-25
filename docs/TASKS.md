@@ -4,6 +4,7 @@
 - [x] Next.js app, shadcn, env validation, .gitignore covers .env*
 - [x] Apply migration, seed script, login and role routing
 - [x] scripts/smoke.ts: one call each to STT, translate, TTS, chat
+- [x] Document IA and Day 1 progress in docs/IA_AND_PROGRESS.md
 - [ ] Deploy to Vercel (pending Vercel login / GitHub remote)
 Done when: live URL, three logins work, a Hindi audio file plays. (Local verified; live URL pending Vercel auth.)
 

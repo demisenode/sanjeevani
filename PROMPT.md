@@ -1,7 +1,7 @@
 # Prompts for Antigravity
 
 ## Kickoff (paste first)
-You are building SyncCare with me for the Sarvam Year-End Hackathon. Today is Dec 25, 2026;
+You are building Sanjeevani with me for the Sarvam Year-End Hackathon. Today is Dec 25, 2026;
 submissions close 12 AM IST on Dec 30.
 
 First read AGENTS.md, docs/SPEC.md, docs/SARVAM.md, docs/TASKS.md and

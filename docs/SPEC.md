@@ -1,4 +1,4 @@
-# SyncCare spec
+# Sanjeevani spec
 
 ## One line
 A family leaves the ward knowing which medicine to give, when, in their own language,

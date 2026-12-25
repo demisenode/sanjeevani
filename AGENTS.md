@@ -1,4 +1,4 @@
-# SyncCare: rules for the coding agent
+# Sanjeevani: rules for the coding agent
 
 Hackathon prototype (Sarvam Year-End Hackathon). Submissions close 12 AM IST, Dec 30, 2026.
 Judges decide 90% of the score, so one loop that visibly works beats many half features.
