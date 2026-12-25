@@ -1,48 +1,103 @@
-# Sanjeevani — Information Architecture & Day 1 Progress
+# Sanjeevani — Information Architecture & Progress
 
 Last updated: Dec 25, 2026 (Sarvam Year-End Hackathon; submissions close 12 AM IST, Dec 30, 2026).
 
+See also:
+- [`docs/REMEDIATION_PLAN.md`](REMEDIATION_PLAN.md) — Approved phase-wise fix & module migration plan.
+- [`docs/AUDIT_ISSUES.md`](AUDIT_ISSUES.md) — Full codebase audit, numbered issues, and proposed GitHub issue breakdown.
+- [`docs/MODULE_MIGRATION_PLAN.md`](MODULE_MIGRATION_PLAN.md) — Library/module reuse plan.
+
 ## Rename note
-- App display name and `package.json` name updated from `SyncCare` to **Sanjeevani**.
-- Repo directory (`SyncCare`) and Supabase project name (`sync-care`, ref `cdrsytsulelyyolnmbat`, region `ap-south-1`) remain unchanged to avoid breaking paths or linked config.
+- App display name and `package.json` name: **Sanjeevani**.
+- Repo folder (`SyncCare`) and Supabase project (`sync-care`, ref `cdrsytsulelyyolnmbat`, region `ap-south-1`) stay unchanged.
 
-## Information architecture (routes & access)
-| Route | Access | Purpose | Current state (Day 1) |
-| --- | --- | --- | --- |
-| `/` | Public | Redirects to `/login` or signed-in role workspace | Done |
-| `/login` | Public | Email + password sign-in, redirects by `my_role()` | Done |
-| `/doctor` | `doctor` only | Bed list, Day 1 Hindi audio check (signed URL); Day 2–3 order/voice/safety gate/QR | Shell + beds + audio check done |
-| `/dispensary` | `dispensary` only | Pending orders queue; Day 2 search + `dispense_order()` | Shell + queue read done |
-| `/nurse` | `nurse` only | Ward grid; Day 2–4 doses (`record_dose()`), vitals, handoff, questions inbox | Shell + beds done |
-| `/b/[token]` | Public (no login) | Family bedside guide (no diagnosis, full name, or UHID) | Placeholder only |
+## Active Design Tokens (`app/globals.css` & `DESIGN.md`)
+- Primary brand navy: `#0F3D6E` (`--brand`)
+- Action blue: `#0B5CAD` (`--primary`)
+- Canvas background: `#EEF2F6` (`--canvas`)
+- *Note:* Old teal hexes (`#0F6E6E`, `#F7F9F8`, `#102A2E`, `#4A6467`) still remain in a few `components/ui/*` files and README badge — tracked in `AUDIT_ISSUES.md` #15.
 
-## Code layout
-- `proxy.ts`: Next.js 16 Node.js request proxy (replaces `middleware.ts`). Refreshes Supabase SSR cookies, enforces role-based route redirects, preserves `/b/[token]` public.
-- `lib/constants.ts`: `APP_NAME = "Sanjeevani"`, `PROTOTYPE_NOTICE`, roles, 11 supported languages, bucket/path constants.
-- `lib/env.ts`: Zod validation (`getPublicEnv()`, `getServerEnv()`, `isDemoMode()`).
-- `lib/auth.ts`: Pure role helpers (`isUserRole`, `roleHomePath`, `requiredRoleForPath`, `canRoleAccessPath`, `resolvePostLoginRedirect`).
-- `lib/supabase/client.ts`: Browser client (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
-- `lib/supabase/server.ts`: Cookie SSR client (`auth.uid()` context for SQL RPCs) + `getStaffSession()`.
-- `lib/supabase/admin.ts`: `server-only` secret-key client (`SUPABASE_SECRET_KEY`). Strictly for `bedside_links`, `/b/[token]`, `bedside-audio` signed URLs, and admin scripts.
-- `lib/utils.ts`: `cn()` helper.
-- `components/ui/`: `badge.tsx`, `button.tsx`, `card.tsx`, `input.tsx`, `label.tsx` (Tailwind v4 + `cva`, calm teal clinical palette `#0F6E6E` / `#F7F9F8` / `#102A2E`).
-- `components/`: `prototype-banner.tsx`, `staff-shell.tsx`, `sign-out-button.tsx`.
-- `scripts/seed.ts`: Idempotent seed using `SUPABASE_SECRET_KEY` (Node 24 `process.loadEnvFile(".env.local")`).
-- `scripts/smoke.ts`: Credit-light live check of Sarvam TTS, Storage upload, STT, Translate, `sarvam-105b`, and `sarvam-105b-conversations`.
-- `tests/role-check.test.ts`: Unit tests for role guards and redirects (`node --import tsx --test`).
+---
 
-## Data & storage architecture (`supabase/migrations/0001_init.sql`)
-- Tables (all RLS enabled): `staff_profiles`, `patients`, `medication_orders`, `dose_events`, `clinical_notes`, `bedside_instructions`, `bedside_links` (no RLS policies, server only), `questions`.
-- RPCs (`security definer`, granted to `authenticated` only): `my_role()`, `create_order()`, `stop_order()`, `dispense_order()`, `record_dose()`.
-- Trigger: `orders_stale` marks `bedside_instructions` (`draft`/`approved`) as `stale` on order insert/stop/content change (not dispensing).
-- Storage: private bucket `bedside-audio`; Day 1 smoke audio stored at `smoke/day1-hi.wav` and served via 10-minute signed URL.
-- Realtime publication enabled for: `medication_orders`, `dose_events`, `clinical_notes`, `bedside_instructions`, `questions`.
+## 1. Screen & Component Architecture
 
-## Seeded demo data (invented only)
-- Staff accounts (default demo password if `SEED_PASSWORD` unset):
-  - `doctor@sanjeevani.demo` (`doctor` — Dr. Meera Kulkarni)
-  - `nurse@sanjeevani.demo` (`nurse` — Sister Ananya Nair)
-  - `dispensary@sanjeevani.demo` (`dispensary` — Rohan Deshmukh)
+| Route | Access | State | Tree / Components |
+|---|---|---|---|
+| `/` | Public | Done | Server redirect to `/login` or role home |
+| `/login` | Public | Done (needs Server Component split) | `app/login/page.tsx` -> `SanjeevaniLogo` (split `LoginForm`) |
+| `/doctor` | `doctor` | Done (Day 1–4) | `StaffShell` -> `DoctorWorkspace` (`useRealtimeRefresh`) -> `VoiceOrderDictation`, `InstructionBuilder`, `QrBedsidePanel` (`QRCodeSVG`) |
+| `/dispensary` | `dispensary` | Done (Day 1–2) | `StaffShell` -> `DispensaryWorkspace` (`useRealtimeRefresh`) |
+| `/nurse` | `nurse` | Done (Day 1–4) | `StaffShell` -> `NurseWorkspace` (`useRealtimeRefresh`) -> `NurseClinicalNotes` + `NurseQuestionsInbox` (`useRealtimeRefresh`) |
+| `/b/[token]` | Public (no login) | Done (Day 4) | `PrototypeBanner` + `FamilyBedsideView` (polls `/api/b/[token]/replies`) |
+
+Loading boundaries: `app/doctor/loading.tsx`, `app/dispensary/loading.tsx`, `app/nurse/loading.tsx` -> `components/staff-loading.tsx`.
+
+---
+
+## 2. API Route Map (14 Routes)
+
+| Route | Method | Auth / Role | Supabase Client | Tables / Storage / RPCs | Sarvam AI |
+|---|---|---|---|---|---|
+| `/api/orders` | `POST` | `doctor` | `server.ts` | `patients` (R), `medication_orders` (R), RPC `create_order` | — |
+| `/api/orders/extract` | `POST` | `doctor` | `server.ts` | `patients` (R), `medication_orders` (R) | `sarvam-105b` |
+| `/api/orders/[id]/dispense` | `POST` | `dispensary` | `server.ts` | RPC `dispense_order` | — |
+| `/api/orders/[id]/stop` | `POST` | `doctor` | `server.ts` | RPC `stop_order` | — |
+| `/api/doses/[id]/record` | `POST` | `nurse` | `server.ts` | RPC `record_dose` | — |
+| `/api/clinical-notes` | `POST` | `doctor \| nurse` | `server.ts` | `patients` (R), `clinical_notes` (I) | — |
+| `/api/sarvam/transcribe` | `POST` | any staff *(fix: restrict to `doctor \| nurse`)* | `server.ts` | `patients` (R), `medication_orders` (R) | `saaras:v4` |
+| `/api/instructions/draft` | `POST` | `doctor` | `server.ts` + `admin.ts` *(audit #10)* | `medication_orders` (R), `bedside_instructions` (R/I), `bedside-audio` | `mayura:v1`, `sarvam-translate:v1`, `bulbul:v4-flash` |
+| `/api/instructions/publish` | `POST` | `doctor` | `admin.ts` *(audit #10)* | `bedside_instructions` (R/U), `medication_orders` (R) | — |
+| `/api/bedside-links` | `POST` | `doctor` | `server.ts` + `admin.ts` | `medication_orders` (R), `bedside_links` (U revoke, I) | — |
+| `/api/bedside-links/revoke` | `POST` | `doctor` | `admin.ts` | `bedside_links` (U revoke) | — |
+| `/api/questions/[id]/reply` | `POST` | `doctor \| nurse` | `admin.ts` *(audit #10)* | `questions` (R/U), `patients` (R), `bedside-audio` | `mayura:v1`, `bulbul:v4-flash` |
+| `/api/b/[token]/ask` | `POST` | bedside token | `admin.ts` | `bedside_links` (R), `questions` (count/I), `bedside_instructions` (R), `bedside-audio` | `saaras:v4` (x2), `sarvam-105b-conversations`, `bulbul:v4-flash` |
+| `/api/b/[token]/replies` | `GET` | bedside token | `admin.ts` | `bedside_links` (R), `questions` (R), `bedside_instructions` (R), `bedside-audio` (signed URLs) | — |
+
+Legend: `R` = select, `I` = insert, `U` = update.
+
+---
+
+## 3. Code Layout
+
+- `proxy.ts`: Next.js 16 request proxy (replaces `middleware.ts`). Refreshes Supabase SSR cookies, enforces role redirects, leaves `/b/[token]` public.
+- `lib/`:
+  - Core: `auth.ts`, `bedside.ts`, `clinical-notes.ts`, `constants.ts`, `env.ts`, `family-guides.ts`, `instructions.ts`, `orders.ts`, `safety-gate.ts`, `utils.ts`
+  - Supabase: `lib/supabase/{client,server,admin}.ts`
+  - Sarvam: `lib/sarvam/{client,order-extract,tts}.ts`
+  - Templates (11 languages): `lib/templates/{index,types,en-IN,hi-IN,ta-IN,bn-IN,gu-IN,kn-IN,ml-IN,mr-IN,od-IN,pa-IN,te-IN}.ts`
+- `components/`:
+  - Workspaces: `doctor-workspace.tsx`, `dispensary-workspace.tsx`, `nurse-workspace.tsx`, `nurse-clinical-notes.tsx`, `nurse-questions-inbox.tsx`, `family-bedside-view.tsx`
+  - Feature widgets: `voice-order-dictation.tsx`, `instruction-builder.tsx`, `qr-bedside-panel.tsx`, `use-realtime-refresh.ts`
+  - Shell & shared: `staff-shell.tsx`, `staff-loading.tsx`, `prototype-banner.tsx`, `sign-out-button.tsx`, `sanjeevani-logo.tsx`
+  - UI primitives (`components/ui/`): `alert`, `badge`, `button`, `card`, `checkbox`, `input`, `label`, `separator`, `textarea`
+- `scripts/`: `seed.ts`, `smoke.ts`
+- `tests/` (8 files, 52/52 passing): `bedside.test.ts`, `clinical-notes.test.ts`, `instructions.test.ts`, `order-extract.test.ts`, `orders.test.ts`, `role-check.test.ts`, `safety-gate.test.ts`, `templates.test.ts`
+
+---
+
+## 4. Database Schema & Migrations
+
+- `supabase/migrations/0001_init.sql`:
+  - Tables (RLS enabled): `staff_profiles`, `patients`, `medication_orders`, `dose_events`, `clinical_notes`, `bedside_instructions`, `bedside_links` (server-only, no RLS policies), `questions`.
+  - RPCs (`security definer`, `authenticated`): `my_role()`, `create_order()`, `stop_order()`, `dispense_order()`, `record_dose()`.
+  - Trigger: `orders_stale` marks `draft`/`approved` instructions `stale` on order insert/stop/content change (not dispensing).
+  - Storage: private bucket `bedside-audio` (signed URLs only).
+  - Realtime publication: `medication_orders`, `dose_events`, `clinical_notes`, `bedside_instructions`, `questions`.
+- `supabase/migrations/0002_day4_gaps.sql`:
+  - **Fixed:** Added `bedside_links.created_at`, `questions.{link_token_hash,language,reply_back_translation,replied_at}`, and `stop_order()` status + `if not found` guard.
+- **Still open for next migration (ask user before creating):**
+  - `create_order()`: check `patients.status = 'admitted'`, guard against 0 `dose_events` for late 1-day `OD` orders.
+  - Partial unique index on `bedside_instructions(patient_id, language) where status = 'approved'`.
+  - RPCs/RLS for `bedside_instructions` and `questions` writes (remove `admin.ts` usage in staff routes).
+  - Hot-query indexes (`AUDIT_ISSUES.md` #22).
+  - Atomic rate-limit table/RPC for `/api/b/[token]/ask` (`AUDIT_ISSUES.md` #6).
+  - Optional `update_order()` RPC and `bedside_links.created_by`.
+
+---
+
+## 5. Seeded Demo Data (invented only)
+
+- Staff: `doctor@sanjeevani.demo`, `nurse@sanjeevani.demo`, `dispensary@sanjeevani.demo`.
 - Patients (`status = 'admitted'`):
   - Bed 101: Asha Devi (`SJ-DEMO-101`, `hi-IN`)
   - Bed 102: Karthik Subramanian (`SJ-DEMO-102`, `ta-IN`, allergy: `Penicillin`)
@@ -50,43 +105,20 @@ Last updated: Dec 25, 2026 (Sarvam Year-End Hackathon; submissions close 12 AM I
   - Bed 104: Lakshmi Reddy (`SJ-DEMO-104`, `te-IN`)
   - Bed 105: Mahesh Verma (`SJ-DEMO-105`, `hi-IN`)
 
-## Day 1 verification results (Dec 25, 2026)
-- `supabase db push --remote --yes`: `0001_init.sql` applied to `cdrsytsulelyyolnmbat`.
-- `npm run seed` (run twice): idempotent, 3 staff + 5 patients.
-- `npm run smoke` (`sarvamai@1.1.25`):
-  - `bulbul:v4-flash` (`hi-IN`, `pace: 0.85`, `wav`): PASS (`1564ms`, `372366` bytes).
-  - Storage upload `bedside-audio/smoke/day1-hi.wav`: PASS (`355ms`).
-  - `saaras:v4` (`codemix`, `hi-IN`, `keyterms`): PASS (`404ms`).
-  - `mayura:v1` (`en-IN` -> `hi-IN`, `modern-colloquial`, `international`): PASS (`781ms`).
-  - `sarvam-105b` (`completionsV2`, `json_schema`, `reasoning_effort: null`, `temperature: 0.6`): PASS (`400ms`).
-  - `sarvam-105b-conversations` (`completionsV2`, `json_schema`): PASS (`172ms`).
-- `npm run typecheck`: PASS.
-- `npm run lint`: PASS.
-- `npm test`: PASS (`4/4` tests).
-- `npm run build`: PASS (`next@16.5.3` Turbopack, `ƒ Proxy (Middleware)` active).
-- Browser E2E on `http://localhost:3000`:
-  - `/` -> `/login` redirect, brand & prototype banner: PASS.
-  - All 3 staff logins redirect to own workspace; cross-role URLs redirect back: PASS.
-  - `/doctor` displays 5 beds, Bed 102 `Allergy: Penicillin`, Hindi `<audio>` loads (`HTTP 206`, `0:08`) and plays: PASS.
-  - `/b/demo-check` placeholder: PASS.
-  - Console errors: 0. HTTP 4xx/5xx errors: 0.
+---
 
-## Known audit gaps & risks (to handle in Days 2–4)
-- **Mayura 1,000-char limit**: chunk scripts by line before back-translation in safety gate.
-- **`mayura:v1` `modern-colloquial` mixing**: smoke output kept English words (`Warm water`, `Doses skip`); compare `formal` vs `modern-colloquial` on Day 3.
-- **`sarvam-105b` extraction prompt**: minimal smoke prompt returned all-null fields; sharpen prompt + examples on Day 3.
-- **Mobile audio format**: accept `audio/mp4` / `m4a` (iOS Safari) in addition to `webm`.
-- **Schema gaps in `0001_init.sql`** (add new migration only with user approval):
-  - `bedside_links` has no `created_at` / link ID on `questions` for per-link 10/hr rate limiting.
-  - `questions` has no `reply_back_translation`, `language`, or `replied_at`.
-  - `stop_order()` lacks status guard / `if not found`.
-  - `create_order()` does not check `status = 'admitted'` or validate `HH:MM` format; 1-day `OD 08:00` created after 08:00 IST produces 0 `dose_events`.
-  - No `update_order()` RPC exists.
+## 6. Progress & Day 5 Launch Checklist
 
-## Remaining work
-- **Day 1 deployed**: `https://sanjeevani-rust.vercel.app` (Vercel project `jaggu762s-projects/sanjeevani`, all 6 env vars configured in `production`). Note: Deployment Protection (`vercel_authentication`) is currently enabled on the Vercel project — disable it in Vercel Project Settings before sharing with judges. `NEXT_PUBLIC_APP_URL` updated to `https://sanjeevani-rust.vercel.app` (takes effect on next deploy).
-- **Repo hygiene**: `.agents/`, `skills-lock.json`, `scripts/install-skills.sh`, and `docs/brand/` added to `.gitignore`; `.agents/` and `scripts/install-skills.sh` untracked from git index (kept locally). `README.md` and `DESIGN.md` added.
-- **Day 2 (Dec 26)**: `create_order` form + server allergy/duplicate warning, dispensary search + `dispense_order`, nurse due-dose checklist + overdue calculation + `record_dose`, Supabase Realtime sync across two devices.
-- **Day 3 (Dec 27)**: mic recorder, `/api/sarvam/transcribe`, `/api/orders/extract`, confirm flow, fixed `lib/templates/{lang}.ts`, safety gate (chunked back-translation, digit/word normalization, drug name & negation checks), TTS caching by SHA-256, `/api/instructions/{draft,publish}`, demo tamper button, unit tests.
-- **Day 4 (Dec 28)**: QR generation (`bedside_links`), `/b/[token]`, `/api/b/[token]/ask` (danger words + triage), `/api/questions/[id]/reply` + back-translation, nurse inbox, vitals/handoff note.
-- **Day 5 (Dec 29)**: freeze by noon, mobile + desktop QA, README, demo video, submit by evening.
+- [x] **Day 1 (Dec 25):** Foundation, auth, RLS, seed, Sarvam smoke, Hindi audio, Vercel deploy (`https://sanjeevani-rust.vercel.app`)
+- [x] **Day 2:** `create_order`, allergy/duplicate warnings, dispensary handover, nurse dose recording, Realtime sync
+- [x] **Day 3:** Voice dictation, `sarvam-105b` extraction, 11 fixed templates, safety gate, `sarvam-translate:v1` back-translation, Bulbul TTS SHA-256 cache, publish flow
+- [x] **Day 4:** QR links (`/b/[token]`), family questions & danger-word escalation, nurse replies + preview safety, vitals/clinical notes
+- [ ] **Audit fixes:** Resolve `AUDIT_ISSUES.md` Must Fix (#1–#18), especially safety gate (#1–4), stale draft publish (#5), `/ask` rate limit & Zod (#6–7), and `cn`/token cleanup (#15)
+- [ ] **Day 5 QA & Launch (Issue #1, #8, #27):**
+  - Disable Vercel Deployment Protection before judge sharing
+  - Live 2-device Realtime sync & Bed 102 allergy warning QA (Issue #1)
+  - Live phone QR scan, audio playback, and family ask QA
+  - Native-speaker check for 10 Indic templates (`docs/TEMPLATE_REVIEW.md`)
+  - Fix `public/site.webmanifest` name & add security headers in `next.config.ts`
+  - Sync `README.md` roadmap, `docs/SPEC.md` API table, and `docs/TASKS.md` test count
+  - Record demo video and submit before 12 AM IST, Dec 30, 2026
