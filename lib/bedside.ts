@@ -18,6 +18,8 @@ export const replyQuestionSchema = z.object({
     .trim()
     .min(1, "Reply text is required.")
     .max(1000, "Reply is too long."),
+  /** When true, return the translation and back-translation without sending or saving. */
+  preview: z.boolean().optional(),
 });
 
 export const triageDecisionSchema = z.object({

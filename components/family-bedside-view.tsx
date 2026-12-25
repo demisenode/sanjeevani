@@ -17,14 +17,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
+import type { FamilyApprovedGuide } from "@/lib/family-guides";
 import { MAX_RECORDING_SECONDS } from "@/lib/sarvam/order-extract";
 import { cn } from "@/lib/utils";
 
-export interface FamilyApprovedGuide {
-  language: SupportedLanguage;
-  lines: string[];
-  audioUrl: string | null;
-  approvedAt: string | null;
+function sameGuideShape(a: FamilyApprovedGuide[], b: FamilyApprovedGuide[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((guide, index) => {
+    const next = b[index];
+    if (!next) return false;
+    return (
+      guide.language === next.language &&
+      guide.approvedAt === next.approvedAt &&
+      Boolean(guide.audioUrl) === Boolean(next.audioUrl) &&
+      guide.lines.length === next.lines.length &&
+      guide.lines.every((line, lineIndex) => line === next.lines[lineIndex])
+    );
+  });
 }
 
 interface PolledQuestion {
@@ -53,12 +62,13 @@ const FIXED_PILL_ORDER: Array<{ code: SupportedLanguage; label: string }> = [
 export function FamilyBedsideView({
   token,
   bedNumber,
-  guides,
+  guides: initialGuides,
 }: FamilyBedsideViewProps) {
+  const [guides, setGuides] = useState<FamilyApprovedGuide[]>(initialGuides);
   const [selectedLang, setSelectedLang] = useState<SupportedLanguage>(
-    guides[0]?.language ?? "hi-IN",
+    initialGuides[0]?.language ?? "hi-IN",
   );
-  const [playing, setPlaying] = useState(false);
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [questionText, setQuestionText] = useState("");
   const [asking, setAsking] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -79,6 +89,21 @@ export function FamilyBedsideView({
 
   const activeGuide =
     guides.find((g) => g.language === selectedLang) ?? guides[0] ?? null;
+  // If the selected guide disappears (e.g. doctor revoked that language), use the first available one.
+  const activeLanguage = activeGuide?.language ?? selectedLang;
+  const activeGuideKey = activeGuide
+    ? `${activeGuide.language}|${activeGuide.approvedAt ?? ""}|${activeGuide.audioUrl ?? ""}|${activeGuide.lines.join("\n")}`
+    : "";
+  // Playback state is tied to the guide it started on, so a refreshed/revoked guide resets play.
+  const playing = playingKey !== null && playingKey === activeGuideKey;
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
+  }, [activeGuideKey]);
 
   useEffect(() => {
     let active = true;
@@ -88,9 +113,16 @@ export function FamilyBedsideView({
           cache: "no-store",
         });
         if (!res.ok) return;
-        const data = (await res.json()) as { questions?: PolledQuestion[] };
-        if (active && data.questions) {
+        const data = (await res.json()) as {
+          questions?: PolledQuestion[];
+          guides?: FamilyApprovedGuide[];
+        };
+        if (!active) return;
+        if (data.questions) {
           setQuestions(data.questions);
+        }
+        if (data.guides) {
+          setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
         }
       } catch {
         // Silent retry on next 5s poll.
@@ -116,11 +148,22 @@ export function FamilyBedsideView({
     if (!el) return;
     if (el.paused) {
       void el.play();
-      setPlaying(true);
+      setPlayingKey(activeGuideKey);
     } else {
       el.pause();
-      setPlaying(false);
+      setPlayingKey(null);
     }
+  }
+
+  function switchLanguage(language: SupportedLanguage) {
+    if (recording || language === activeLanguage) return;
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
+    setPlayingKey(null);
+    setSelectedLang(language);
   }
 
   async function submitAskPayload(body: FormData | string, isJson: boolean) {
@@ -193,7 +236,7 @@ export function FamilyBedsideView({
         const blob = new Blob(chunksRef.current, { type });
         const formData = new FormData();
         formData.append("audio", new File([blob], `question.${ext}`, { type }));
-        formData.append("language", selectedLang);
+        formData.append("language", activeLanguage);
         void submitAskPayload(formData, false);
       };
       recorder.start();
@@ -235,14 +278,12 @@ export function FamilyBedsideView({
               key={pill.code}
               type="button"
               role="tab"
-              aria-selected={selectedLang === pill.code}
-              onClick={() => {
-                setSelectedLang(pill.code);
-                setPlaying(false);
-              }}
+              aria-selected={activeLanguage === pill.code}
+              disabled={recording}
+              onClick={() => switchLanguage(pill.code)}
               className={cn(
-                "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors",
-                selectedLang === pill.code
+                "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                activeLanguage === pill.code
                   ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
                   : "border-[#CBD5E1] bg-white text-[#0F172A]",
               )}
@@ -257,14 +298,12 @@ export function FamilyBedsideView({
                 key={g.language}
                 type="button"
                 role="tab"
-                aria-selected={selectedLang === g.language}
-                onClick={() => {
-                  setSelectedLang(g.language);
-                  setPlaying(false);
-                }}
+                aria-selected={activeLanguage === g.language}
+                disabled={recording}
+                onClick={() => switchLanguage(g.language)}
                 className={cn(
-                  "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors",
-                  selectedLang === g.language
+                  "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  activeLanguage === g.language
                     ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
                     : "border-[#CBD5E1] bg-white text-[#0F172A]",
                 )}
@@ -307,11 +346,12 @@ export function FamilyBedsideView({
               </p>
               {activeGuide.audioUrl ? (
                 <audio
+                  key={activeGuide.language}
                   ref={audioRef}
                   src={activeGuide.audioUrl}
-                  onEnded={() => setPlaying(false)}
-                  onPause={() => setPlaying(false)}
-                  onPlay={() => setPlaying(true)}
+                  onEnded={() => setPlayingKey(null)}
+                  onPause={() => setPlayingKey(null)}
+                  onPlay={() => setPlayingKey(activeGuideKey)}
                   className="hidden"
                 />
               ) : (
@@ -441,7 +481,7 @@ export function FamilyBedsideView({
             disabled={asking || recording || !questionText.trim()}
             onClick={() =>
               void submitAskPayload(
-                JSON.stringify({ text: questionText, language: selectedLang }),
+                JSON.stringify({ text: questionText, language: activeLanguage }),
                 true,
               )
             }
