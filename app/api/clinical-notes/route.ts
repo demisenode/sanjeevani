@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClinicalNoteSchema } from "@/lib/clinical-notes";
+import { canRecordClinicalNote, createClinicalNoteSchema } from "@/lib/clinical-notes";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }
-  if (session.role !== "nurse" && session.role !== "doctor") {
+  if (!canRecordClinicalNote(session.role)) {
     return NextResponse.json(
       { error: "Only nurses or doctors can record vitals and handoff notes." },
       { status: 403 },
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
       pulse: input.pulse ?? null,
       temp_c: input.tempC ?? null,
       spo2: input.spo2 ?? null,
-      note_text: input.noteText?.trim() ? input.noteText.trim() : null,
+      note_text: input.noteText ? input.noteText : null,
     })
     .select("id, patient_id, created_at")
     .single();

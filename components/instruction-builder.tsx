@@ -195,8 +195,8 @@ export function InstructionBuilder({
             {!preferredIsSupported ? (
               <p className="text-xs font-medium text-[#92400E]">
                 Preferred language{" "}
-                {LANGUAGE_LABELS[preferredLanguage as SupportedLanguage] ?? preferredLanguage} has no
-                fixed dose template yet. Choose a language from the list above.
+                {LANGUAGE_LABELS[preferredLanguage as SupportedLanguage] ?? preferredLanguage} is
+                not in the supported list. Choose a language from the list above.
               </p>
             ) : null}
           </div>

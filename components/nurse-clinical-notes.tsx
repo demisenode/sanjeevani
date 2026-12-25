@@ -245,9 +245,9 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
           ) : null}
 
           {success ? (
-            <Alert className="border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]">
-              <CheckCircle2 className="h-4 w-4 text-[#166534]" aria-hidden="true" />
-              <AlertDescription className="font-medium text-[#166534]">
+            <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">
+              <CheckCircle2 className="h-4 w-4 text-[#065F46]" aria-hidden="true" />
+              <AlertDescription className="font-medium text-[#065F46]">
                 {success}
               </AlertDescription>
             </Alert>
@@ -287,7 +287,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Button>
             </div>
           ) : notes.length === 0 ? (
-            <p className="text-sm text-[#475569]">
+            <p className="text-base text-[#475569]">
               No vitals or handoff notes recorded yet for this bed.
             </p>
           ) : (
@@ -325,7 +325,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
                       </div>
                     ) : null}
                     {note.note_text ? (
-                      <p className="whitespace-pre-line text-sm text-[#0F172A]">
+                      <p className="whitespace-pre-line text-base text-[#0F172A]">
                         {note.note_text}
                       </p>
                     ) : null}

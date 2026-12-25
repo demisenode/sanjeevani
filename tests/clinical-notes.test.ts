@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createClinicalNoteSchema } from "../lib/clinical-notes";
+import { canRecordClinicalNote, createClinicalNoteSchema } from "../lib/clinical-notes";
 
 const patientId = "11111111-1111-4111-8111-111111111111";
 
@@ -75,4 +75,12 @@ test("createClinicalNoteSchema rejects out-of-range vitals and bad patient IDs",
     createClinicalNoteSchema.safeParse({ patientId: "bad", noteText: "Handoff" }).success,
     false,
   );
+});
+
+test("canRecordClinicalNote allows only nurse and doctor roles", () => {
+  assert.equal(canRecordClinicalNote("nurse"), true);
+  assert.equal(canRecordClinicalNote("doctor"), true);
+  assert.equal(canRecordClinicalNote("dispensary"), false);
+  assert.equal(canRecordClinicalNote("admin"), false);
+  assert.equal(canRecordClinicalNote(null), false);
 });

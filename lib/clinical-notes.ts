@@ -69,3 +69,7 @@ export const createClinicalNoteSchema = z
   });
 
 export type CreateClinicalNoteInput = z.infer<typeof createClinicalNoteSchema>;
+
+export function canRecordClinicalNote(role: string | null | undefined): boolean {
+  return role === "nurse" || role === "doctor";
+}
