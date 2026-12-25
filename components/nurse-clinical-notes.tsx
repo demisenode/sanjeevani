@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, CheckCircle2, ClipboardList, Save } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,7 +15,6 @@ import { formatDateTimeIST } from "@/lib/orders";
 
 export interface NurseClinicalNote {
   id: string;
-  patient_id: string;
   bp_systolic: number | null;
   bp_diastolic: number | null;
   pulse: number | null;
@@ -32,7 +31,7 @@ interface NurseClinicalNotesProps {
     bed_number: string;
     full_name: string;
   };
-  notes: NurseClinicalNote[];
+  notes: NurseClinicalNote[] | null;
 }
 
 function parseOptionalNumber(value: string): number | null {
@@ -50,6 +49,7 @@ function formatTemp(value: number | string | null): string | null {
 
 export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) {
   const router = useRouter();
+  const [retrying, startRetry] = useTransition();
 
   const [bpSystolic, setBpSystolic] = useState("");
   const [bpDiastolic, setBpDiastolic] = useState("");
@@ -60,8 +60,6 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const patientNotes = notes.filter((note) => note.patient_id === patient.id).slice(0, 10);
 
   function resetForm() {
     setBpSystolic("");
@@ -74,6 +72,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setError(null);
     setSuccess(null);
 
@@ -129,7 +128,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               live for staff via Realtime.
             </CardDescription>
           </div>
-          <Badge variant="neutral">{patientNotes.length} recent</Badge>
+          {notes && <Badge variant="neutral">{notes.length} recent</Badge>}
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -141,6 +140,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="bpSystolic"
+                disabled={submitting}
                 type="number"
                 inputMode="numeric"
                 min={40}
@@ -157,6 +157,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="bpDiastolic"
+                disabled={submitting}
                 type="number"
                 inputMode="numeric"
                 min={20}
@@ -173,6 +174,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="pulse"
+                disabled={submitting}
                 type="number"
                 inputMode="numeric"
                 min={20}
@@ -189,6 +191,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="tempC"
+                disabled={submitting}
                 type="number"
                 inputMode="decimal"
                 min={30}
@@ -206,6 +209,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
               </Label>
               <Input
                 id="spo2"
+                disabled={submitting}
                 type="number"
                 inputMode="numeric"
                 min={50}
@@ -224,6 +228,7 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
             </Label>
             <Textarea
               id="noteText"
+              disabled={submitting}
               rows={3}
               maxLength={2000}
               placeholder="e.g. Ate breakfast, no vomiting, mild fever since morning. Next shift: monitor temperature."
@@ -264,13 +269,30 @@ export function NurseClinicalNotes({ patient, notes }: NurseClinicalNotesProps) 
             <ClipboardList className="h-4 w-4 text-[#475569]" aria-hidden="true" />
             Recent notes for Bed {patient.bed_number}
           </h3>
-          {patientNotes.length === 0 ? (
+          {notes === null ? (
+            <div className="space-y-2">
+              <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
+                <AlertDescription className="font-medium text-[#991B1B]">
+                  Could not load recent notes for this bed.
+                </AlertDescription>
+              </Alert>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={retrying}
+                onClick={() => startRetry(() => router.refresh())}
+              >
+                {retrying ? "Retrying..." : "Retry loading notes"}
+              </Button>
+            </div>
+          ) : notes.length === 0 ? (
             <p className="text-sm text-[#475569]">
               No vitals or handoff notes recorded yet for this bed.
             </p>
           ) : (
             <ul className="space-y-2.5">
-              {patientNotes.map((note) => {
+              {notes.map((note) => {
                 const vitalItems = [
                   note.bp_systolic !== null && note.bp_diastolic !== null
                     ? `BP ${note.bp_systolic}/${note.bp_diastolic} mmHg`

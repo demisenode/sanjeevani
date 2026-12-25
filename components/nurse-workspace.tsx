@@ -60,13 +60,13 @@ export interface NurseDose {
 interface NurseWorkspaceProps {
   patients: NursePatient[];
   doses: NurseDose[];
-  clinicalNotes?: NurseClinicalNote[];
+  clinicalNotesByPatient: Record<string, NurseClinicalNote[]>;
 }
 
 export function NurseWorkspace({
   patients,
   doses,
-  clinicalNotes = [],
+  clinicalNotesByPatient,
 }: NurseWorkspaceProps) {
   const router = useRouter();
   const realtimeConnected = useRealtimeRefresh(
@@ -500,7 +500,7 @@ export function NurseWorkspace({
               bed_number: selectedPatient.bed_number,
               full_name: selectedPatient.full_name,
             }}
-            notes={clinicalNotes}
+            notes={clinicalNotesByPatient[selectedPatient.id] ?? null}
           />
         </>
       ) : null}

@@ -14,7 +14,7 @@ export default async function NursePage() {
     { data: patients },
     { data: doseRows },
     { data: questionRows },
-    { data: clinicalNoteRows },
+    { data: patientNoteRows, error: clinicalNotesError },
     { data: staffRows },
   ] = await Promise.all([
     supabase
@@ -37,12 +37,15 @@ export default async function NursePage() {
       .order("created_at", { ascending: false })
       .limit(30),
     supabase
-      .from("clinical_notes")
+      .from("patients")
       .select(
-        "id, patient_id, author_id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, created_at",
+        "id, clinical_notes(id, author_id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, created_at)",
       )
-      .order("created_at", { ascending: false })
-      .limit(50),
+      .eq("status", "admitted")
+      .order("bed_number")
+      .order("created_at", { referencedTable: "clinical_notes", ascending: false })
+      .order("id", { referencedTable: "clinical_notes", ascending: false })
+      .limit(10, { referencedTable: "clinical_notes" }),
     supabase.from("staff_profiles").select("id, full_name"),
   ]);
 
@@ -50,18 +53,15 @@ export default async function NursePage() {
     (staffRows ?? []).map((profile) => [profile.id, profile.full_name]),
   );
 
-  const clinicalNotes: NurseClinicalNote[] = (clinicalNoteRows ?? []).map((note) => ({
-    id: note.id,
-    patient_id: note.patient_id,
-    bp_systolic: note.bp_systolic,
-    bp_diastolic: note.bp_diastolic,
-    pulse: note.pulse,
-    temp_c: note.temp_c,
-    spo2: note.spo2,
-    note_text: note.note_text,
-    created_at: note.created_at,
-    author_name: staffNameById.get(note.author_id) ?? "Staff",
-  }));
+  const clinicalNotesByPatient: Record<string, NurseClinicalNote[]> = Object.fromEntries(
+    (clinicalNotesError ? [] : patientNoteRows ?? []).map(({ id, clinical_notes }) => [
+      id,
+      clinical_notes.map(({ author_id, ...note }) => ({
+        ...note,
+        author_name: staffNameById.get(author_id) ?? "Staff",
+      })),
+    ]),
+  );
 
   const bedByPatientId = new Map<string, string>(
     (patients ?? []).map((p) => [p.id, p.bed_number]),
@@ -101,7 +101,7 @@ export default async function NursePage() {
         <NurseWorkspace
           patients={patients ?? []}
           doses={doses}
-          clinicalNotes={clinicalNotes}
+          clinicalNotesByPatient={clinicalNotesByPatient}
         />
         <NurseQuestionsInbox questions={questions} />
       </div>
