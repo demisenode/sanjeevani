@@ -8,7 +8,7 @@
 
 *Speak the order. Verify every dose. Deliver clear audio in the family's language.*
 
-**[Live Demo](https://sanjeevani-rust.vercel.app)** · [Demo Accounts](#demo-accounts) · [Quick Start](#quick-start)
+**[Live Demo](https://sanjeevani-rust.vercel.app)** · [Demo Videos](#demo-videos) · [Demo Accounts](#demo-accounts) · [Quick Start](#quick-start)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -27,6 +27,7 @@
 ## Contents
 
 - [Why Sanjeevani](#why-sanjeevani)
+- [Demo Videos](#demo-videos)
 - [Core Loop](#core-loop)
 - [Screens](#screens)
 - [Safety Guarantees](#safety-guarantees)
@@ -49,6 +50,15 @@ In busy Indian hospital wards, medication instructions often break down between 
 **Sanjeevani** keeps one verified source of truth from prescription to bedside:
 
 > *A family leaves the ward knowing which medicine to give, when, in their own language, and reaches a nurse when unsure.*
+
+---
+
+## Demo Videos
+
+| Demo | Format | Length | File |
+| --- | --- | --- | --- |
+| **Detailed Demo** — Full end-to-end walkthrough (voice order, safety gate block & pass, realtime sync, family QR, language switch, danger-word escalation) | `1920×1080` (16:9) | `95s` | [sanjeevani-demo-detailed.mp4](docs/demos/sanjeevani-demo-detailed.mp4) (`33.1 MB`) |
+| **Quick Demo** — Short vertical showcase | `1080×1920` (9:16) | `33s` | [sanjeevani-demo-quick.mp4](docs/demos/sanjeevani-demo-quick.mp4) (`12.5 MB`) |
 
 ---
 
