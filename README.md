@@ -223,6 +223,18 @@ npm run seed        # Idempotent Supabase seed
 npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage
 ```
 
+### Code review
+
+CodeRabbit is configured in [`.coderabbit.yaml`](.coderabbit.yaml) with path rules and a
+pre-merge check for the safety invariants in `AGENTS.md`.
+
+While this public repository has fewer than 10 stars, CodeRabbit skips automatic reviews. On each
+pull request, trigger one by commenting `@coderabbitai review` (or ticking **Trigger review** in the
+CodeRabbit comment). Free OSS reviews are rate-limited, so trigger after the PR is ready.
+
+Vercel environment variables must target both `production` and `preview`; otherwise pull-request
+preview builds fail during prerender with a Zod invalid_type error from `lib/env.ts`.
+
 ---
 
 ## Roadmap
