@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { patientId, language, adviceEn, demoTamper } = parsed.data;
+  const { patientId, language, adviceEn, translationMode, demoTamper } = parsed.data;
 
   if (!hasNativeTemplate(language)) {
     const supported = supportedTemplateLanguages()
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
         text: adviceEn,
         sourceLanguage: "en-IN",
         targetLanguage: language,
-        mode: "formal",
+        mode: translationMode,
       });
     }
 
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
             text: translated,
             sourceLanguage: language,
             targetLanguage: "en-IN",
-            mode: "formal",
+            mode: translationMode,
           });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Translation failed.";
@@ -256,6 +256,7 @@ export async function POST(request: Request) {
       status: inserted.status,
       audioCacheHit,
       demoTampered: shouldTamper,
+      translationMode,
     },
     { status: 201 },
   );
