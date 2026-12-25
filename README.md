@@ -15,6 +15,8 @@
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Realtime-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
 ![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%C2%B7%20Translate%20%C2%B7%20TTS%20%C2%B7%20LLM-0F3D6E?style=flat-square)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![CI](https://github.com/demisenode/sanjeevani/actions/workflows/ci.yml/badge.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 **Prototype — not for clinical use.** Built with invented patient data for the Sarvam Year-End Hackathon (Dec 2026).
 
@@ -26,6 +28,7 @@
 
 - [Why Sanjeevani](#why-sanjeevani)
 - [Core Loop](#core-loop)
+- [Screens](#screens)
 - [Safety Guarantees](#safety-guarantees)
 - [Tech Stack](#tech-stack)
 - [Supported Languages](#supported-languages)
@@ -67,6 +70,24 @@ flowchart LR
 | **Dispensary** | `/dispensary` | Search pending orders by bed or UHID, record collector name, mark dispensed |
 | **Nurse** | `/nurse` | Monitor 5-bed ward grid, track due & overdue doses (>30 min), confirm bed + name, record `given` / `held` / `missed`, reply to family questions |
 | **Family** | `/b/[token]` | No login required. Large audio player, today's schedule, approved languages, ask a question, instant nurse escalation for danger words |
+
+---
+
+## Screens
+
+| Login | Doctor workspace |
+| --- | --- |
+| ![Sanjeevani login screen](docs/mockups/01-login.png) | ![Doctor workspace with voice order and safety gate](docs/mockups/02-doctor.png) |
+
+| Dispensary queue | Nurse ward grid |
+| --- | --- |
+| ![Dispensary handover queue](docs/mockups/03-dispensary.png) | ![Nurse ward grid with due and overdue doses](docs/mockups/04-nurse.png) |
+
+<p align="center">
+  <img src="docs/mockups/05-family-bedside.png" alt="Family bedside guide on mobile in Hindi" width="280" />
+</p>
+
+*Design mockups from `docs/mockups/` showing the full prescription-to-bedside loop.*
 
 ---
 
@@ -210,6 +231,14 @@ All seeded accounts and patients are **invented demo data**.
 
 Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (bn-IN), `104` (te-IN), `105` (hi-IN).
 
+### 60-Second Judge Walkthrough
+
+1. Sign in as **Doctor** (`doctor@sanjeevani.demo`) on `/doctor`. Pick Bed `101`, dictate or type an order, confirm the structured fields, and save.
+2. Draft the bedside guide — inspect the side-by-side safety gate (source English, translated Hindi/Tamil, back-translated English) — then publish and generate the QR link.
+3. Sign in as **Dispensary** (`dispensary@sanjeevani.demo`) on `/dispensary`. Record a collector name and mark the order dispensed.
+4. Sign in as **Nurse** (`nurse@sanjeevani.demo`) on `/nurse`. Record a dose as `given` and watch status update across tabs via Realtime.
+5. Open the Bed `101` QR URL (`/b/[token]`) on a phone — no login required. Play the calm `0.85x` audio, switch languages, ask a question, and see it reach the nurse queue.
+
 ---
 
 ## Scripts & Testing
@@ -218,7 +247,7 @@ Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (b
 npm run dev         # Start local development server
 npm run typecheck   # Run TypeScript compiler check
 npm run lint        # Run ESLint
-npm test            # Run unit tests (node --import tsx --test; 64 tests verified after Phase 3)
+npm test            # Run unit tests (node --import tsx --test; 71 tests passing)
 npm run build       # Production build
 npm run seed        # Idempotent Supabase seed
 npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage
