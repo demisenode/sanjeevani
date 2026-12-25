@@ -20,6 +20,8 @@ import {
   LANGUAGE_LABELS,
   type SupportedLanguage,
 } from "@/lib/constants";
+import { RotateCcw } from "lucide-react";
+import type { TranslationMode } from "@/lib/instructions";
 import type { SafetyGateResult } from "@/lib/safety-gate";
 import { supportedTemplateLanguages } from "@/lib/templates";
 
@@ -37,6 +39,7 @@ interface DraftResponse {
   status: string;
   audioCacheHit: boolean;
   demoTampered: boolean;
+  translationMode?: TranslationMode;
 }
 
 interface InstructionBuilderProps {
@@ -62,6 +65,7 @@ export function InstructionBuilder({
     : (AVAILABLE_INSTRUCTION_LANGUAGES[0] ?? "hi-IN");
 
   const [language, setLanguage] = useState<SupportedLanguage>(defaultLang);
+  const [translationMode, setTranslationMode] = useState<TranslationMode>("formal");
   const [adviceEn, setAdviceEn] = useState("");
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -69,7 +73,9 @@ export function InstructionBuilder({
   const [error, setError] = useState<string | null>(null);
   const [publishedAt, setPublishedAt] = useState<string | null>(null);
 
-  async function buildDraft(demoTamper: boolean) {
+  async function buildDraft(demoTamper: boolean, modeOverride?: TranslationMode) {
+    const modeToUse = modeOverride ?? translationMode;
+    if (modeOverride) setTranslationMode(modeOverride);
     setError(null);
     setPublishedAt(null);
     setLoading(true);
@@ -81,6 +87,7 @@ export function InstructionBuilder({
           patientId,
           language,
           adviceEn,
+          translationMode: modeToUse,
           demoTamper,
         }),
       });
@@ -207,6 +214,20 @@ export function InstructionBuilder({
               className="min-h-[52px] rounded-[10px] border-[#CBD5E1] bg-white text-base text-[#0F172A]"
             />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="translationMode" className="text-sm font-semibold">
+              Translation mode (Mayura)
+            </Label>
+            <select
+              id="translationMode"
+              value={translationMode}
+              onChange={(e) => setTranslationMode(e.target.value as TranslationMode)}
+              className="flex h-[52px] w-full rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+            >
+              <option value="formal">Formal (strict wording)</option>
+              <option value="modern-colloquial">Modern colloquial (simpler spoken)</option>
+            </select>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -269,6 +290,31 @@ export function InstructionBuilder({
                   ) : null}
                   {draft.checks.missingDrugs.length > 0 ? (
                     <p>Missing drug names: {draft.checks.missingDrugs.join(", ")}</p>
+                  ) : null}
+                  {!draft.demoTampered && language !== "en-IN" ? (
+                    <div className="pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={loading}
+                        onClick={() =>
+                          void buildDraft(
+                            false,
+                            (draft.translationMode ?? translationMode) === "formal"
+                              ? "modern-colloquial"
+                              : "formal",
+                          )
+                        }
+                        className="h-10 gap-1.5 rounded-[10px] border-[#B91C1C] bg-white text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                      >
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        Retry with{" "}
+                        {(draft.translationMode ?? translationMode) === "formal"
+                          ? "modern-colloquial"
+                          : "formal"}{" "}
+                        mode
+                      </Button>
+                    </div>
                   ) : null}
                 </AlertDescription>
               </Alert>
