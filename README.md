@@ -33,8 +33,8 @@
 - [Safety Guarantees](#safety-guarantees)
 - [Tech Stack](#tech-stack)
 - [Supported Languages](#supported-languages)
-- [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
+- [Private Configuration & Endpoints](#private-configuration--endpoints)
 - [Environment Variables](#environment-variables)
 - [Demo Accounts](#demo-accounts)
 - [Scripts & Testing](#scripts--testing)
@@ -142,34 +142,6 @@ Primary demo languages: **Hindi (`hi-IN`)** and **Tamil (`ta-IN`)**.
 
 ---
 
-## Project Structure
-
-```text
-app/
-  page.tsx              # Redirects to /login or role workspace
-  login/page.tsx        # Staff sign-in
-  doctor/page.tsx       # Doctor workspace
-  dispensary/page.tsx   # Dispensary queue
-  nurse/page.tsx        # Nurse ward grid
-  b/[token]/page.tsx    # Public family bedside guide
-components/             # Shared shell, banner, shadcn-style UI primitives
-lib/
-  auth.ts               # Role guards and route helpers
-  constants.ts          # App metadata, roles, languages
-  env.ts                # Zod environment validation
-  supabase/             # Browser, SSR (session), and server-only admin clients
-proxy.ts                # Next.js 16 request proxy (cookies + role redirects)
-scripts/
-  seed.ts               # Idempotent demo staff + 5 invented patients
-  smoke.ts              # Live Sarvam API + Storage smoke test
-supabase/
-  migrations/           # Postgres schema, RLS policies, RPCs, triggers
-tests/                  # Unit tests (role checks, safety gate, templates)
-docs/                   # SPEC, SARVAM, TASKS, IA_AND_PROGRESS
-```
-
----
-
 ## Quick Start
 
 ### Prerequisites
@@ -192,11 +164,9 @@ cp .env.example .env.local
 
 Fill in the values listed in [Environment Variables](#environment-variables).
 
-### 3. Push database migration
+### 3. Apply database schema
 
-```bash
-npx supabase db push --remote
-```
+Database migrations are kept private outside this repository. Apply your Supabase schema, RLS policies, triggers, and RPCs to your linked project before seeding.
 
 ### 4. Seed demo accounts & patients
 
@@ -271,7 +241,7 @@ npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage
 ### Code review
 
 CodeRabbit is configured in [`.coderabbit.yaml`](.coderabbit.yaml) with path rules and a
-pre-merge check for the safety invariants in `AGENTS.md`.
+pre-merge check for safety invariants.
 
 While this public repository has fewer than 10 stars, CodeRabbit skips automatic reviews. On each
 pull request, trigger one by commenting `@coderabbitai review` (or ticking **Trigger review** in the
@@ -292,37 +262,20 @@ preview builds fail during prerender with a Zod invalid_type error from `lib/env
 
 ---
 
-## API Routes
+## Private Configuration & Endpoints
 
-14 route handlers under `app/api/`:
+Internal API endpoint definitions, database migration files, service credentials, and project-specific Supabase identifiers are intentionally kept private and omitted from this public README.
 
-| Route | Purpose |
-| --- | --- |
-| `POST /api/orders` | Create confirmed order (doctor) |
-| `POST /api/orders/extract` | Extract draft order from transcript (doctor) |
-| `POST /api/orders/[id]/dispense` | Mark prescribed order dispensed (dispensary) |
-| `POST /api/orders/[id]/stop` | Stop active order (doctor) |
-| `POST /api/doses/[id]/record` | Record dose `given` / `held` / `missed` (nurse) |
-| `POST /api/clinical-notes` | Save clinical/handoff note (nurse or doctor) |
-| `POST /api/instructions/draft` | Build templated, safety-checked guide + audio (doctor) |
-| `POST /api/instructions/publish` | Approve & publish safe guide (doctor) |
-| `POST /api/bedside-links` | Create/fetch family QR link (doctor) |
-| `POST /api/bedside-links/revoke` | Revoke active bedside link (doctor) |
-| `POST /api/sarvam/transcribe` | Transcribe staff dictation (doctor/nurse) |
-| `POST /api/questions/[id]/reply` | Reply to family question with back-translation (nurse or doctor) |
-| `POST /api/b/[token]/ask` | Public family audio question, triage & escalation |
-| `GET /api/b/[token]/replies` | Public family polling for nurse replies |
-
-See [`docs/SPEC.md`](docs/SPEC.md) for full request/response contracts and role checks.
+- Configure all required keys and service URLs strictly through local `.env.local` (gitignored) or deployment environment settings.
+- Server-side secrets (`SARVAM_API_KEY`, `SUPABASE_SECRET_KEY`) must never be exposed to client code or committed to git.
+- Request/response contracts and internal endpoint details are maintained privately outside the public overview.
 
 ## Documentation
 
-- [`docs/SPEC.md`](docs/SPEC.md) — Product spec, routes, API contracts, safety gate
-- [`docs/SARVAM.md`](docs/SARVAM.md) — Sarvam models, endpoints, limits, schemas
-- [`docs/TASKS.md`](docs/TASKS.md) — Day-by-day plan and acceptance checks
+- [`docs/SARVAM.md`](docs/SARVAM.md) — Sarvam AI products, models, limits, and runtime configuration used in Sanjeevani
 - [`docs/TEMPLATE_REVIEW.md`](docs/TEMPLATE_REVIEW.md) — Native-speaker review ledger for fixed language templates
-- [`docs/IA_AND_PROGRESS.md`](docs/IA_AND_PROGRESS.md) — Information architecture and progress log
-- [`DESIGN.md`](DESIGN.md) — Visual tokens, contrast, typography, and UX writing rules
+
+Internal specifications, API endpoint contracts, audit logs, and progress docs are kept private outside this repository.
 
 ---
 

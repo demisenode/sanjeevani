@@ -39,9 +39,20 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# supabase temp
+# supabase temp & local migrations (kept off public repo)
 supabase/.branches
 supabase/.temp
+supabase/migrations/
+
+# local root docs & private internal docs (kept off public repo)
+/AGENTS.md
+/DESIGN.md
+/docs/AUDIT_ISSUES.md
+/docs/IA_AND_PROGRESS.md
+/docs/MODULE_MIGRATION_PLAN.md
+/docs/REMEDIATION_PLAN.md
+/docs/SPEC.md
+/docs/TASKS.md
 
 # agent skills & local tooling (keep repo code-focused)
 .agents/
@@ -50,8 +61,9 @@ supabase/.temp
 skills-lock.json
 scripts/install-skills.sh
 
-# local design/brand scratch assets
+# local design/brand & video scratch assets
 docs/brand/
+/brag-output/
 
 # editor & OS
 .vscode/
