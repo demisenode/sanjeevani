@@ -11,6 +11,7 @@ import {
 } from "@/lib/bedside";
 import { chunkTextForMayura } from "@/lib/safety-gate";
 import {
+  baseMimeType,
   ORDER_EXTRACT_JSON_SCHEMA,
   ORDER_EXTRACT_SYSTEM_PROMPT,
   type ExtractedOrder,
@@ -83,9 +84,16 @@ export async function transcribeAudio(
   input: TranscribeAudioInput,
 ): Promise<TranscribeAudioResult> {
   const sarvam = getClient();
+  // Sarvam rejects MIME parameters like "audio/webm;codecs=opus"; send only the base type.
+  const rawType = input.file.type;
+  const cleanType = baseMimeType(rawType);
+  const file =
+    cleanType && cleanType !== rawType
+      ? new File([input.file], input.file.name, { type: cleanType })
+      : input.file;
   const response = await withSarvamRetry(() =>
     sarvam.speechToText.transcribe({
-      file: input.file,
+      file,
       model: "saaras:v4",
       mode: input.mode,
       ...(input.languageCode ? { language_code: input.languageCode } : {}),
