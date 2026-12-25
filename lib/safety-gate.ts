@@ -287,7 +287,7 @@ export function canFamilyViewInstruction(input: {
 }
 
 /**
- * Demo-mode tamper helper: alters the first integer found in text (e.g. 500 -> 50)
+ * Demo-mode tamper helper: alters the first integer found in text (e.g. 500 -> 510)
  * so judges can watch the safety gate block publishing.
  */
 export function tamperFirstNumber(text: string): string {

@@ -18,10 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LANGUAGE_LABELS,
-  SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from "@/lib/constants";
 import type { SafetyGateResult } from "@/lib/safety-gate";
+import { supportedTemplateLanguages } from "@/lib/templates";
+
+const AVAILABLE_INSTRUCTION_LANGUAGES = supportedTemplateLanguages();
 
 interface DraftResponse {
   id: string;
@@ -52,9 +54,12 @@ export function InstructionBuilder({
   activeOrderCount,
   demoMode,
 }: InstructionBuilderProps) {
-  const defaultLang = (SUPPORTED_LANGUAGES as readonly string[]).includes(preferredLanguage)
+  const preferredIsSupported = (AVAILABLE_INSTRUCTION_LANGUAGES as readonly string[]).includes(
+    preferredLanguage,
+  );
+  const defaultLang = preferredIsSupported
     ? (preferredLanguage as SupportedLanguage)
-    : "hi-IN";
+    : (AVAILABLE_INSTRUCTION_LANGUAGES[0] ?? "hi-IN");
 
   const [language, setLanguage] = useState<SupportedLanguage>(defaultLang);
   const [adviceEn, setAdviceEn] = useState("");
@@ -133,7 +138,8 @@ export function InstructionBuilder({
             </CardTitle>
             <CardDescription className="mt-1">
               Drug names, doses, routes, times, and days come only from fixed templates. Only extra
-              English advice is translated by Mayura.
+              English advice is translated by Mayura. Languages without a reviewed fixed template
+              stay disabled until native review.
             </CardDescription>
           </div>
           {draft ? (
@@ -173,12 +179,19 @@ export function InstructionBuilder({
               onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
               className="flex h-[52px] w-full rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
             >
-              {SUPPORTED_LANGUAGES.map((code) => (
+              {AVAILABLE_INSTRUCTION_LANGUAGES.map((code) => (
                 <option key={code} value={code}>
                   {LANGUAGE_LABELS[code]} ({code})
                 </option>
               ))}
             </select>
+            {!preferredIsSupported ? (
+              <p className="text-xs font-medium text-[#92400E]">
+                Preferred language{" "}
+                {LANGUAGE_LABELS[preferredLanguage as SupportedLanguage] ?? preferredLanguage} has no
+                fixed dose template yet, so it is disabled here. Choose Hindi, English, or Tamil.
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">

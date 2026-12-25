@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getTemplate, hasNativeTemplate, renderDoseLines } from "../lib/templates";
+import {
+  getTemplate,
+  hasNativeTemplate,
+  renderDoseLines,
+  supportedTemplateLanguages,
+} from "../lib/templates";
 
 const sampleOrder = {
   drug_name: "Paracetamol",
@@ -40,4 +45,8 @@ test("unreviewed languages fall back to deterministic en-IN template", () => {
   assert.equal(hasNativeTemplate("ta-IN"), true);
   assert.equal(hasNativeTemplate("bn-IN"), false);
   assert.equal(getTemplate("bn-IN").language, "en-IN");
+});
+
+test("instruction drafting is limited to languages with fixed templates", () => {
+  assert.deepEqual(supportedTemplateLanguages(), ["hi-IN", "en-IN", "ta-IN"]);
 });

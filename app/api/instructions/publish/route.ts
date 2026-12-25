@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { publishInstructionSchema } from "@/lib/instructions";
+import {
+  draftSourceMatchesActiveOrders,
+  publishInstructionSchema,
+} from "@/lib/instructions";
 import { canPublishInstruction } from "@/lib/safety-gate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/supabase/server";
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   const { data: row, error: fetchError } = await admin
     .from("bedside_instructions")
-    .select("id, status, checks")
+    .select("id, status, checks, patient_id, language, source_en")
     .eq("id", parsed.data.id)
     .single();
 
@@ -47,10 +50,26 @@ export async function POST(request: Request) {
     typeof row.checks === "object" &&
     (row.checks as { ok?: unknown }).ok === true;
 
+  const { data: activeOrders, error: ordersError } = await admin
+    .from("medication_orders")
+    .select("drug_name, dose, route, times, food, days")
+    .eq("patient_id", row.patient_id)
+    .in("status", ["prescribed", "dispensed"])
+    .order("created_at", { ascending: true });
+
+  if (ordersError) {
+    return NextResponse.json({ error: ordersError.message }, { status: 500 });
+  }
+
+  const ordersChangedAfterDraft = !draftSourceMatchesActiveOrders(
+    row.source_en,
+    activeOrders ?? [],
+  );
+
   const decision = canPublishInstruction({
     checksOk,
     status: row.status,
-    ordersChangedAfterDraft: false,
+    ordersChangedAfterDraft,
   });
 
   if (!decision.allowed) {
@@ -58,6 +77,21 @@ export async function POST(request: Request) {
       { error: decision.reason ?? "Instruction cannot be published." },
       { status: 409 },
     );
+  }
+
+  // Supersede older approved versions for the same patient + language first so the
+  // family page can never keep serving outdated advice. Doing this before the approval
+  // update means a failure leaves no approved instruction rather than two approved versions.
+  const { error: supersedeError } = await admin
+    .from("bedside_instructions")
+    .update({ status: "stale" })
+    .eq("patient_id", row.patient_id)
+    .eq("language", row.language)
+    .eq("status", "approved")
+    .neq("id", row.id);
+
+  if (supersedeError) {
+    return NextResponse.json({ error: supersedeError.message }, { status: 500 });
   }
 
   const approvedAt = new Date().toISOString();
