@@ -39,10 +39,41 @@ function getStatusCode(err: unknown): number | null {
   return null;
 }
 
+const RETRYABLE_STATUS_CODES = new Set([429, 502, 503, 504]);
+const RETRYABLE_NETWORK_CODES = new Set([
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+]);
+
+function getErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const record = err as Record<string, unknown>;
+  if (typeof record.code === "string") return record.code;
+  const cause = record.cause;
+  if (cause && typeof cause === "object") {
+    const causeCode = (cause as Record<string, unknown>).code;
+    if (typeof causeCode === "string") return causeCode;
+  }
+  return null;
+}
+
 export function isRetryableSarvamError(err: unknown): boolean {
   const code = getStatusCode(err);
-  if (code === 429 || code === 503) return true;
-  if (err instanceof Error && /\b(429|503)\b/.test(err.message)) return true;
+  if (code !== null && RETRYABLE_STATUS_CODES.has(code)) return true;
+  const netCode = getErrorCode(err);
+  if (netCode !== null && RETRYABLE_NETWORK_CODES.has(netCode)) return true;
+  if (err instanceof TypeError && /fetch failed|network/i.test(err.message)) return true;
+  if (
+    err instanceof Error &&
+    (/\b(429|502|503|504)\b/.test(err.message) ||
+      /fetch failed|econnreset|etimedout|econnrefused|enotfound|socket hang up/i.test(
+        err.message,
+      ))
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -62,7 +93,9 @@ export async function withSarvamRetry<T>(
       if (!isRetryableSarvamError(err) || attempt >= delaysMs.length) {
         throw err;
       }
-      await sleep(delaysMs[attempt]);
+      const baseDelay = delaysMs[attempt];
+      const jitter = baseDelay > 0 ? Math.floor(Math.random() * Math.ceil(baseDelay * 0.25)) : 0;
+      await sleep(baseDelay + jitter);
       attempt += 1;
     }
   }

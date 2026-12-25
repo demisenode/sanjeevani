@@ -33,21 +33,29 @@ Status colours: prescribed yellow, dispensed blue, given green, overdue red. Alw
 ## API routes
 All staff routes check the session and role. All bodies validated with zod.
 
-| Route | Input | Output |
-| --- | --- | --- |
-| POST /api/sarvam/transcribe | audio (multipart), patientId, mode | {transcript} |
-| POST /api/orders/extract | {patientId, transcript} | draft order (schema in SARVAM.md) |
-| POST /api/instructions/draft | {patientId, language, adviceEn} | {id, translated, backTranslation, audioUrl, checks} |
-| POST /api/instructions/publish | {id} (doctor only) | {url} |
-| POST /api/b/[token]/ask | audio | {kind:"answer", text, audioUrl} or {kind:"escalated", urgent} |
-| POST /api/questions/[id]/reply | {replyEn} (nurse or doctor) | {ok} |
+| Route | Role | Input | Output |
+| --- | --- | --- | --- |
+| POST /api/b/[token]/ask | public (token) | audio (multipart) | {kind:"answer", text, audioUrl} or {kind:"escalated", urgent} |
+| GET /api/b/[token]/replies | public (token) | token param | nurse replies list |
+| POST /api/bedside-links | doctor | {patientId} | {url, token/meta} |
+| POST /api/bedside-links/revoke | doctor | {id} or {patientId} | {ok} |
+| POST /api/clinical-notes | nurse or doctor | note payload | {id/ok} |
+| POST /api/doses/[id]/record | nurse | status, reason?, bed/name confirm | {ok} |
+| POST /api/instructions/draft | doctor | {patientId, language, adviceEn} | {id, translated, backTranslation, audioUrl, checks} |
+| POST /api/instructions/publish | doctor | {id} | {url} |
+| POST /api/orders | doctor | confirmed order fields | {id/order} |
+| POST /api/orders/[id]/dispense | dispensary | {collectorName} | {ok} |
+| POST /api/orders/[id]/stop | doctor | reason? | {ok} |
+| POST /api/orders/extract | doctor | {patientId, transcript} | draft order (schema in SARVAM.md) |
+| POST /api/questions/[id]/reply | nurse or doctor | {replyEn} | {ok} |
+| POST /api/sarvam/transcribe | staff | audio (multipart), patientId, mode | {transcript} |
 
 ## Safety gate (instructions/draft)
 1. Read active orders from the database.
 2. Render dose lines per language from fixed templates in lib/templates/{lang}.ts.
    English template too, so the doctor compares like with like.
 3. Translate only adviceEn with Mayura.
-4. Back-translate the full translated script to English.
+4. Back-translate the full translated script to English with `sarvam-translate:v1`.
 5. Compare the multiset of numbers (normalise native digits and number words) and each drug name
    between source and back-translation. A missing or changed value sets checks.ok = false.
 6. Highlight negations (not, no, never, avoid, stop) for the doctor to check.

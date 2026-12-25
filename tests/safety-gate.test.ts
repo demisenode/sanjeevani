@@ -143,3 +143,151 @@ test("family view gate blocks unapproved, stale, or unchecked instructions", () 
     true,
   );
 });
+
+test("runSafetyGate blocks when a negation is dropped in back-translation", () => {
+  const result = runSafetyGate({
+    sourceEn: "Do not skip doses.",
+    backTranslation: "Skip doses.",
+    drugNames: [],
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.missingNegations.includes("do not"));
+});
+
+test("findNegations catches extended negation words and contractions", () => {
+  for (const word of [
+    "cannot",
+    "can't",
+    "won't",
+    "shouldn't",
+    "mustn't",
+    "doesn't",
+    "isn't",
+    "without",
+  ]) {
+    assert.ok(
+      findNegations(`Patient ${word} take this.`).includes(word),
+      `expected findNegations to detect "${word}"`,
+    );
+  }
+});
+
+test("runSafetyGate allows equivalent negation contraction in back-translation", () => {
+  const result = runSafetyGate({
+    sourceEn: "Do not skip doses.",
+    backTranslation: "Don't skip doses.",
+    drugNames: [],
+  });
+  assert.equal(result.ok, true);
+});
+
+test("runSafetyGate blocks drug-dose swap across lines", () => {
+  const result = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg after food.\nGive Cetirizine 10 mg after food.",
+    backTranslation: "Give Paracetamol 10 mg after food.\nGive Cetirizine 500 mg after food.",
+    drugNames: ["Paracetamol", "Cetirizine"],
+  });
+  assert.equal(result.ok, false);
+});
+
+test("runSafetyGate blocks unit swaps", () => {
+  const mgToG = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg after food.",
+    backTranslation: "Give Paracetamol 500 g after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(mgToG.ok, false);
+
+  const mlToMg = runSafetyGate({
+    sourceEn: "Give Syrup 5 ml after food.",
+    backTranslation: "Give Syrup 5 mg after food.",
+    drugNames: ["Syrup"],
+  });
+  assert.equal(mlToMg.ok, false);
+});
+
+test("runSafetyGate blocks AM/PM drift against 24-hour confirmed times", () => {
+  const result = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg at 08:00.",
+    backTranslation: "Give Paracetamol 500 mg at 08:00 PM.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(result.ok, false);
+});
+
+test("runSafetyGate normalizes thousands separators, simple fractions, and compound number words", () => {
+  const comma = runSafetyGate({
+    sourceEn: "Give Calcium 1000 mg after food.",
+    backTranslation: "Give Calcium 1,000 mg after food.",
+    drugNames: ["Calcium"],
+  });
+  assert.equal(comma.ok, true);
+
+  const fraction = runSafetyGate({
+    sourceEn: "Give Paracetamol 0.5 tablet after food.",
+    backTranslation: "Give Paracetamol 1/2 tablet after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(fraction.ok, true);
+
+  assert.equal(normalizeNumberWords("twenty five"), "25");
+  assert.equal(normalizeNumberWords("one thousand"), "1000");
+
+  const compound = runSafetyGate({
+    sourceEn: "Give Calcium 1000 mg and Zinc 25 mg.",
+    backTranslation: "Give Calcium one thousand mg and Zinc twenty five mg.",
+    drugNames: ["Calcium", "Zinc"],
+  });
+  assert.equal(compound.ok, true);
+});
+
+test("runSafetyGate uses word-boundary drug match and flags unexpected drug modifier", () => {
+  const substring = runSafetyGate({
+    sourceEn: "Give Amox 250 mg after food.",
+    backTranslation: "Give Amoxicillin 250 mg after food.",
+    drugNames: ["Amox"],
+  });
+  assert.equal(substring.ok, false);
+  assert.deepEqual(substring.missingDrugs, ["Amox"]);
+
+  const modifier = runSafetyGate({
+    sourceEn: "Give Penicillin 500 mg after food.",
+    backTranslation: "Give Penicillin G 500 mg after food.",
+    drugNames: ["Penicillin"],
+  });
+  assert.equal(modifier.ok, false);
+  assert.deepEqual(modifier.missingDrugs, ["Penicillin"]);
+
+  const exactModifier = runSafetyGate({
+    sourceEn: "Give Penicillin G 500 mg after food.",
+    backTranslation: "Give Penicillin G 500 mg after food.",
+    drugNames: ["Penicillin G"],
+  });
+  assert.equal(exactModifier.ok, true);
+
+  const upperFormulation = runSafetyGate({
+    sourceEn: "Give Metformin 500 mg after food.",
+    backTranslation: "Give Metformin XL 500 mg after food.",
+    drugNames: ["Metformin"],
+  });
+  assert.equal(upperFormulation.ok, false);
+  assert.deepEqual(upperFormulation.missingDrugs, ["Metformin"]);
+
+  const dsFormulation = runSafetyGate({
+    sourceEn: "Give Paracetamol 500 mg after food.",
+    backTranslation: "Give Paracetamol DS 500 mg after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(dsFormulation.ok, false);
+  assert.deepEqual(dsFormulation.missingDrugs, ["Paracetamol"]);
+});
+
+test("runSafetyGate blocks extra negations added in back-translation", () => {
+  const result = runSafetyGate({
+    sourceEn: "Take Paracetamol 500 mg after food.",
+    backTranslation: "Do not take Paracetamol 500 mg after food.",
+    drugNames: ["Paracetamol"],
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.extraNegations.length > 0);
+});

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Tabs } from "radix-ui";
+import { toast } from "sonner";
+import useSWR from "swr";
 import {
   AlertOctagon,
   Loader2,
@@ -16,7 +19,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
+import { useAudioRecorder } from "@/components/use-audio-recorder";
+import {
+  APP_NAME,
+  LANGUAGE_LABELS,
+  isSupportedLanguage,
+  type SupportedLanguage,
+} from "@/lib/constants";
 import type { FamilyApprovedGuide } from "@/lib/family-guides";
 import { MAX_RECORDING_SECONDS } from "@/lib/sarvam/order-extract";
 import { cn } from "@/lib/utils";
@@ -47,6 +56,31 @@ interface PolledQuestion {
   repliedAt: string | null;
 }
 
+interface RepliesResponse {
+  questions?: PolledQuestion[];
+  guides?: FamilyApprovedGuide[];
+}
+
+interface RepliesFetchError extends Error {
+  status: number;
+}
+
+async function fetchReplies(url: string): Promise<RepliesResponse> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    const err = new Error("Failed to load replies") as RepliesFetchError;
+    err.status = res.status;
+    throw err;
+  }
+  return (await res.json()) as RepliesResponse;
+}
+
+function isLinkInactiveError(err: unknown): boolean {
+  if (!err || typeof err !== "object" || !("status" in err)) return false;
+  const status = (err as { status?: unknown }).status;
+  return status === 401 || status === 403 || status === 404 || status === 410;
+}
+
 interface FamilyBedsideViewProps {
   token: string;
   bedNumber: string;
@@ -69,23 +103,45 @@ export function FamilyBedsideView({
     initialGuides[0]?.language ?? "hi-IN",
   );
   const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [audioErrorState, setAudioErrorState] = useState<{ key: string; message: string } | null>(null);
   const [questionText, setQuestionText] = useState("");
   const [asking, setAsking] = useState(false);
-  const [recording, setRecording] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [instantAnswer, setInstantAnswer] = useState<{
     text: string;
+    language: string | null;
     audioUrl: string | null;
   } | null>(null);
   const [urgentBanner, setUrgentBanner] = useState<string | null>(null);
   const [escalatedNote, setEscalatedNote] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<PolledQuestion[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<number | null>(null);
+
+  const [linkRevoked, setLinkRevoked] = useState(false);
+
+  const { data: repliesData, mutate: mutateReplies } = useSWR<RepliesResponse>(
+    linkRevoked ? null : `/api/b/${encodeURIComponent(token)}/replies`,
+    fetchReplies,
+    {
+      refreshInterval: 5000,
+      refreshWhenHidden: false,
+      revalidateOnFocus: true,
+      shouldRetryOnError: (err) => !isLinkInactiveError(err),
+      onSuccess: (data) => {
+        if (data.guides) {
+          setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
+        }
+      },
+      onError: (err) => {
+        if (isLinkInactiveError(err)) {
+          setLinkRevoked(true);
+          setGuides([]);
+          setPlayingKey(null);
+        }
+      },
+    },
+  );
+  const questions = repliesData?.questions ?? [];
 
   const activeGuide =
     guides.find((g) => g.language === selectedLang) ?? guides[0] ?? null;
@@ -96,6 +152,10 @@ export function FamilyBedsideView({
     : "";
   // Playback state is tied to the guide it started on, so a refreshed/revoked guide resets play.
   const playing = playingKey !== null && playingKey === activeGuideKey;
+  const audioError =
+    audioErrorState !== null && audioErrorState.key === activeGuideKey
+      ? audioErrorState.message
+      : null;
 
   useEffect(() => {
     const el = audioRef.current;
@@ -105,50 +165,21 @@ export function FamilyBedsideView({
     }
   }, [activeGuideKey]);
 
-  useEffect(() => {
-    let active = true;
-    const fetchReplies = async () => {
-      try {
-        const res = await fetch(`/api/b/${encodeURIComponent(token)}/replies`, {
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          questions?: PolledQuestion[];
-          guides?: FamilyApprovedGuide[];
-        };
-        if (!active) return;
-        if (data.questions) {
-          setQuestions(data.questions);
-        }
-        if (data.guides) {
-          setGuides((prev) => (sameGuideShape(prev, data.guides!) ? prev : data.guides!));
-        }
-      } catch {
-        // Silent retry on next 5s poll.
-      }
-    };
-    void fetchReplies();
-    const id = window.setInterval(() => void fetchReplies(), 5000);
-    return () => {
-      active = false;
-      window.clearInterval(id);
-    };
-  }, [token]);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearInterval(timerRef.current);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-
   function togglePlay() {
     const el = audioRef.current;
     if (!el) return;
     if (el.paused) {
-      void el.play();
+      setAudioErrorState(null);
       setPlayingKey(activeGuideKey);
+      el.play().catch(() => {
+        const message = "Could not play audio. Tap again or read the schedule below.";
+        setPlayingKey(null);
+        setAudioErrorState({
+          key: activeGuideKey,
+          message,
+        });
+        toast.error(message);
+      });
     } else {
       el.pause();
       setPlayingKey(null);
@@ -163,6 +194,7 @@ export function FamilyBedsideView({
       el.currentTime = 0;
     }
     setPlayingKey(null);
+    setAudioErrorState(null);
     setSelectedLang(language);
   }
 
@@ -183,76 +215,75 @@ export function FamilyBedsideView({
         kind?: "answer" | "escalated";
         urgent?: boolean;
         text?: string;
+        language?: string | null;
         audioUrl?: string | null;
         message?: string;
         error?: string;
       };
       if (!response.ok) {
-        setAskError(data.error ?? "Could not send question. Please call the nurse.");
+        const message = data.error ?? "Could not send question. Please call the nurse.";
+        setAskError(message);
+        toast.error(message);
         return;
       }
       if (data.kind === "answer" && data.text) {
-        setInstantAnswer({ text: data.text, audioUrl: data.audioUrl ?? null });
+        setInstantAnswer({
+          text: data.text,
+          language: data.language ?? null,
+          audioUrl: data.audioUrl ?? null,
+        });
       } else if (data.urgent) {
         setUrgentBanner(data.message ?? "Call the nurse now");
       } else {
         setEscalatedNote(data.message ?? "Sent to the ward nurse. Reply will appear here.");
       }
       setQuestionText("");
+      void mutateReplies();
     } catch {
-      setAskError("Network error. Please call the ward nurse directly.");
+      const message = "Network error. Please call the ward nurse directly.";
+      setAskError(message);
+      toast.error(message);
     } finally {
       setAsking(false);
     }
   }
 
-  async function startVoiceQuestion() {
-    setAskError(null);
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setAskError("Microphone unavailable. Type your question below.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
-        MediaRecorder.isTypeSupported(t),
-      );
-      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      recorderRef.current = recorder;
-      chunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      recorder.onstop = () => {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
-        stream.getTracks().forEach((t) => t.stop());
-        setRecording(false);
-        const type = recorder.mimeType || mime || "audio/webm";
-        const ext = type.includes("mp4") ? "mp4" : "webm";
-        const blob = new Blob(chunksRef.current, { type });
-        const formData = new FormData();
-        formData.append("audio", new File([blob], `question.${ext}`, { type }));
-        formData.append("language", activeLanguage);
-        void submitAskPayload(formData, false);
-      };
-      recorder.start();
-      setRecording(true);
-      timerRef.current = window.setTimeout(() => {
-        if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
-      }, MAX_RECORDING_SECONDS * 1000);
-    } catch {
-      setAskError("Allow mic permission or type your question below.");
-    }
+  function handleTypedSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (asking || recording || !questionText.trim()) return;
+    void submitAskPayload(
+      JSON.stringify({ text: questionText, language: activeLanguage }),
+      true,
+    );
   }
 
-  function stopVoiceQuestion() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
-    }
+  const {
+    recording,
+    start: startRecorder,
+    stop: stopVoiceQuestion,
+  } = useAudioRecorder({
+    maxSeconds: MAX_RECORDING_SECONDS,
+    unsupportedMessage: "Microphone unavailable. Type your question below.",
+    permissionErrorMessage: "Allow mic permission or type your question below.",
+    emptyRecordingMessage: "No audio was captured. Try again or type your question below.",
+    onComplete: ({ blob, mimeType, extension }) => {
+      const formData = new FormData();
+      formData.append(
+        "audio",
+        new File([blob], `question.${extension}`, { type: mimeType }),
+      );
+      formData.append("language", activeLanguage);
+      void submitAskPayload(formData, false);
+    },
+    onError: (message) => {
+      setAskError(message);
+      toast.error(message);
+    },
+  });
+
+  function startVoiceQuestion() {
+    setAskError(null);
+    void startRecorder();
   }
 
   return (
@@ -260,7 +291,7 @@ export function FamilyBedsideView({
       <header className="flex items-center justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
-            Sanjeevani Bedside Guide
+            {APP_NAME} Bedside Guide
           </p>
           <h1 className="text-2xl font-bold text-[#0F172A]">Bed {bedNumber}</h1>
         </div>
@@ -269,49 +300,16 @@ export function FamilyBedsideView({
         </Badge>
       </header>
 
-      {guides.length > 0 ? (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Approved languages">
-          {FIXED_PILL_ORDER.filter((pill) =>
-            guides.some((g) => g.language === pill.code),
-          ).map((pill) => (
-            <button
-              key={pill.code}
-              type="button"
-              role="tab"
-              aria-selected={activeLanguage === pill.code}
-              disabled={recording}
-              onClick={() => switchLanguage(pill.code)}
-              className={cn(
-                "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                activeLanguage === pill.code
-                  ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
-                  : "border-[#CBD5E1] bg-white text-[#0F172A]",
-              )}
-            >
-              {pill.label}
-            </button>
-          ))}
-          {guides
-            .filter((g) => !FIXED_PILL_ORDER.some((p) => p.code === g.language))
-            .map((g) => (
-              <button
-                key={g.language}
-                type="button"
-                role="tab"
-                aria-selected={activeLanguage === g.language}
-                disabled={recording}
-                onClick={() => switchLanguage(g.language)}
-                className={cn(
-                  "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                  activeLanguage === g.language
-                    ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
-                    : "border-[#CBD5E1] bg-white text-[#0F172A]",
-                )}
-              >
-                {LANGUAGE_LABELS[g.language]}
-              </button>
-            ))}
-        </div>
+      {linkRevoked ? (
+        <Alert className="border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]">
+          <AlertOctagon className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
+          <AlertTitle className="font-bold text-[#991B1B]">
+            This bedside QR link is no longer active
+          </AlertTitle>
+          <AlertDescription className="text-base text-[#991B1B]">
+            Please ask the ward nurse for a new QR code to view current instructions.
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {urgentBanner ? (
@@ -324,61 +322,103 @@ export function FamilyBedsideView({
         </Alert>
       ) : null}
 
-      {activeGuide ? (
-        <>
-          <Card className="border-[#CBD5E1] bg-[#0F3D6E] text-white">
-            <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
-              <button
-                type="button"
-                disabled={!activeGuide.audioUrl}
-                onClick={togglePlay}
-                aria-label={playing ? "Pause instructions" : "Play instructions"}
-                className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white text-[#0F3D6E] shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+      {!linkRevoked && guides.length > 0 && activeGuide ? (
+        <Tabs.Root
+          value={activeLanguage}
+          onValueChange={(value) => {
+            if (isSupportedLanguage(value)) {
+              switchLanguage(value);
+            }
+          }}
+          className="flex flex-col gap-4"
+        >
+          <Tabs.List className="flex flex-wrap gap-2" aria-label="Approved languages">
+            {FIXED_PILL_ORDER.filter((pill) =>
+              guides.some((g) => g.language === pill.code),
+            ).map((pill) => (
+              <Tabs.Trigger
+                key={pill.code}
+                value={pill.code}
+                disabled={recording}
+                className="min-h-[48px] rounded-full border border-[#CBD5E1] bg-white px-5 text-base font-semibold text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CAD] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=active]:border-[#0B5CAD] data-[state=active]:bg-[#0B5CAD] data-[state=active]:text-white"
               >
-                {playing ? (
-                  <Pause className="h-10 w-10 fill-current" aria-hidden="true" />
-                ) : (
-                  <Play className="ml-1 h-10 w-10 fill-current" aria-hidden="true" />
-                )}
-              </button>
-              <p className="text-lg font-bold">
-                {playing ? "Playing schedule..." : "Tap to listen"}
-              </p>
-              {activeGuide.audioUrl ? (
-                <audio
-                  key={activeGuide.language}
-                  ref={audioRef}
-                  src={activeGuide.audioUrl}
-                  onEnded={() => setPlayingKey(null)}
-                  onPause={() => setPlayingKey(null)}
-                  onPlay={() => setPlayingKey(activeGuideKey)}
-                  className="hidden"
-                />
-              ) : (
-                <p className="text-xs text-white/80">Audio preview unavailable right now.</p>
-              )}
-            </CardContent>
-          </Card>
+                {pill.label}
+              </Tabs.Trigger>
+            ))}
+            {guides
+              .filter((g) => !FIXED_PILL_ORDER.some((p) => p.code === g.language))
+              .map((g) => (
+                <Tabs.Trigger
+                  key={g.language}
+                  value={g.language}
+                  disabled={recording}
+                  className="min-h-[48px] rounded-full border border-[#CBD5E1] bg-white px-5 text-base font-semibold text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CAD] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=active]:border-[#0B5CAD] data-[state=active]:bg-[#0B5CAD] data-[state=active]:text-white"
+                >
+                  {LANGUAGE_LABELS[g.language]}
+                </Tabs.Trigger>
+              ))}
+          </Tabs.List>
 
-          <Card className="border-[#CBD5E1] bg-white">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-[#0F172A]">Today&apos;s schedule</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2.5">
-                {activeGuide.lines.map((line, idx) => (
-                  <li
-                    key={`${idx}-${line.slice(0, 12)}`}
-                    className="rounded-[10px] border border-[#CBD5E1] bg-[#EEF2F6] p-3 text-base leading-relaxed text-[#0F172A]"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </>
-      ) : (
+          <Tabs.Content value={activeLanguage} className="flex flex-col gap-4 focus-visible:outline-none">
+            <Card className="border-[#CBD5E1] bg-[#0F3D6E] text-white">
+              <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+                <button
+                  type="button"
+                  disabled={!activeGuide.audioUrl}
+                  onClick={togglePlay}
+                  aria-label={playing ? "Pause instructions" : "Play instructions"}
+                  className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white text-[#0F3D6E] shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                >
+                  {playing ? (
+                    <Pause className="h-10 w-10 fill-current" aria-hidden="true" />
+                  ) : (
+                    <Play className="ml-1 h-10 w-10 fill-current" aria-hidden="true" />
+                  )}
+                </button>
+                <p className="text-lg font-bold">
+                  {playing ? "Playing schedule..." : "Tap to listen"}
+                </p>
+                {audioError ? (
+                  <p className="text-xs font-medium text-[#FEE2E2]" role="alert">
+                    {audioError}
+                  </p>
+                ) : null}
+                {activeGuide.audioUrl ? (
+                  <audio
+                    key={activeGuide.language}
+                    ref={audioRef}
+                    src={activeGuide.audioUrl}
+                    onEnded={() => setPlayingKey(null)}
+                    onPause={() => setPlayingKey(null)}
+                    onPlay={() => setPlayingKey(activeGuideKey)}
+                    className="hidden"
+                  />
+                ) : (
+                  <p className="text-xs text-white/80">Audio preview unavailable right now.</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-[#CBD5E1] bg-white">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg text-[#0F172A]">Today&apos;s schedule</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2.5">
+                  {activeGuide.lines.map((line, idx) => (
+                    <li
+                      key={`${idx}-${line.slice(0, 12)}`}
+                      className="rounded-[10px] border border-[#CBD5E1] bg-[#EEF2F6] p-3 text-base leading-relaxed text-[#0F172A]"
+                    >
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </Tabs.Content>
+        </Tabs.Root>
+      ) : !linkRevoked ? (
         <Card className="border-[#CBD5E1] bg-white">
           <CardHeader>
             <CardTitle>No approved guide yet</CardTitle>
@@ -388,12 +428,21 @@ export function FamilyBedsideView({
             below.
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {instantAnswer ? (
         <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">
           <Volume2 className="h-5 w-5 text-[#065F46]" aria-hidden="true" />
-          <AlertTitle className="font-bold text-[#065F46]">From approved instructions</AlertTitle>
+          <AlertTitle className="flex flex-wrap items-center gap-2 font-bold text-[#065F46]">
+            <span>From approved instructions</span>
+            {instantAnswer.language && instantAnswer.language !== activeLanguage ? (
+              <Badge variant="neutral" className="border-[#047857]/40 bg-white text-xs text-[#065F46]">
+                {isSupportedLanguage(instantAnswer.language)
+                  ? LANGUAGE_LABELS[instantAnswer.language]
+                  : instantAnswer.language}
+              </Badge>
+            ) : null}
+          </AlertTitle>
           <AlertDescription className="mt-1 space-y-2 text-base text-[#065F46]">
             <p>{instantAnswer.text}</p>
             {instantAnswer.audioUrl ? (
@@ -469,31 +518,28 @@ export function FamilyBedsideView({
             )}
             {recording ? "Stop" : "Ask"}
           </Button>
-          <Input
-            value={questionText}
-            onChange={(e) => setQuestionText(e.target.value)}
-            placeholder="Or type a question..."
-            className="h-[56px] flex-1 rounded-[10px] border-[#CBD5E1] text-base"
-            disabled={asking || recording}
-          />
-          <Button
-            type="button"
-            disabled={asking || recording || !questionText.trim()}
-            onClick={() =>
-              void submitAskPayload(
-                JSON.stringify({ text: questionText, language: activeLanguage }),
-                true,
-              )
-            }
-            className="h-[56px] w-[56px] shrink-0 rounded-[10px] bg-[#0F3D6E] text-white"
-            aria-label="Send question"
-          >
-            {asking ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Send className="h-5 w-5" aria-hidden="true" />
-            )}
-          </Button>
+          <form onSubmit={handleTypedSubmit} className="flex flex-1 items-center gap-2">
+            <Input
+              value={questionText}
+              onChange={(e) => setQuestionText(e.target.value)}
+              placeholder="Or type a question..."
+              aria-label="Type a question for the nurse"
+              className="h-[56px] flex-1 rounded-[10px] border-[#CBD5E1] text-base"
+              disabled={asking || recording}
+            />
+            <Button
+              type="submit"
+              disabled={asking || recording || !questionText.trim()}
+              className="h-[56px] w-[56px] shrink-0 rounded-[10px] bg-[#0F3D6E] text-white"
+              aria-label="Send question"
+            >
+              {asking ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-5 w-5" aria-hidden="true" />
+              )}
+            </Button>
+          </form>
         </div>
       </div>
     </div>

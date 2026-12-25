@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getPublicEnv } from "@/lib/env";
@@ -39,27 +40,27 @@ export interface StaffSession {
   role: UserRole;
 }
 
-export async function getStaffSession(): Promise<StaffSession | null> {
+export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  // Project uses ES256 asymmetric JWTs; getClaims verifies locally via cached JWKS.
+  const { data: claimsData, error: authError } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
 
-  if (authError || !user) return null;
+  if (authError || !userId) return null;
 
   const { data: profile, error: profileError } = await supabase
     .from("staff_profiles")
     .select("full_name, role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
   if (profileError || !profile || !isUserRole(profile.role)) return null;
 
   return {
-    userId: user.id,
-    email: user.email ?? null,
+    userId,
+    email: typeof claims?.email === "string" ? claims.email : null,
     fullName: profile.full_name,
     role: profile.role,
   };
-}
+});

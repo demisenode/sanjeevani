@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "radix-ui";
+import { toast } from "sonner";
 import {
   AlertOctagon,
   AlertTriangle,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Loader2,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Volume2,
@@ -20,7 +25,6 @@ import {
   LANGUAGE_LABELS,
   type SupportedLanguage,
 } from "@/lib/constants";
-import { RotateCcw } from "lucide-react";
 import type { TranslationMode } from "@/lib/instructions";
 import type { SafetyGateResult } from "@/lib/safety-gate";
 import { supportedTemplateLanguages } from "@/lib/templates";
@@ -73,10 +77,17 @@ export function InstructionBuilder({
   const [error, setError] = useState<string | null>(null);
   const [publishedAt, setPublishedAt] = useState<string | null>(null);
 
+  function clearStaleDraft() {
+    setDraft(null);
+    setPublishedAt(null);
+    setError(null);
+  }
+
   async function buildDraft(demoTamper: boolean, modeOverride?: TranslationMode) {
     const modeToUse = modeOverride ?? translationMode;
     if (modeOverride) setTranslationMode(modeOverride);
     setError(null);
+    setDraft(null);
     setPublishedAt(null);
     setLoading(true);
     try {
@@ -93,12 +104,21 @@ export function InstructionBuilder({
       });
       const payload = (await response.json()) as Partial<DraftResponse> & { error?: string };
       if (!response.ok || !payload.id || !payload.checks) {
-        setError(payload.error ?? "Could not build instruction draft.");
+        const msg = payload.error ?? "Could not build instruction draft.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setDraft(payload as DraftResponse);
+      if (payload.checks.ok) {
+        toast.success(`Draft v${payload.version ?? "?"} passed the safety gate.`);
+      } else {
+        toast.error("Safety gate blocked this draft. Review the mismatches below.");
+      }
     } catch {
-      setError("Network error while building instruction draft.");
+      const msg = "Network error while building instruction draft.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -120,13 +140,20 @@ export function InstructionBuilder({
         error?: string;
       };
       if (!response.ok) {
-        setError(payload.error ?? "Could not publish instruction.");
+        const msg = payload.error ?? "Could not publish instruction.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setDraft((prev) => (prev ? { ...prev, status: payload.status ?? "approved" } : null));
       setPublishedAt(payload.approvedAt ?? new Date().toISOString());
+      toast.success(
+        `Approved and published Bed ${bedNumber} guide (${LANGUAGE_LABELS[draft.language]}).`,
+      );
     } catch {
-      setError("Network error while publishing instruction.");
+      const msg = "Network error while publishing instruction.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPublishing(false);
     }
@@ -180,18 +207,47 @@ export function InstructionBuilder({
             <Label htmlFor="instructionLang" className="text-sm font-semibold">
               Family language
             </Label>
-            <select
-              id="instructionLang"
+            <Select.Root
               value={language}
-              onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-              className="flex h-[52px] w-full rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+              onValueChange={(value) => {
+                setLanguage(value as SupportedLanguage);
+                clearStaleDraft();
+              }}
             >
-              {AVAILABLE_INSTRUCTION_LANGUAGES.map((code) => (
-                <option key={code} value={code}>
-                  {LANGUAGE_LABELS[code]} ({code})
-                </option>
-              ))}
-            </select>
+              <Select.Trigger
+                id="instructionLang"
+                className="flex h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+              >
+                <Select.Value />
+                <Select.Icon>
+                  <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content
+                  position="popper"
+                  sideOffset={4}
+                  className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-white shadow-lg"
+                >
+                  <Select.Viewport className="p-1">
+                    {AVAILABLE_INSTRUCTION_LANGUAGES.map((code) => (
+                      <Select.Item
+                        key={code}
+                        value={code}
+                        className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                      >
+                        <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        </Select.ItemIndicator>
+                        <Select.ItemText>
+                          {LANGUAGE_LABELS[code]} ({code})
+                        </Select.ItemText>
+                      </Select.Item>
+                    ))}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
             {!preferredIsSupported ? (
               <p className="text-xs font-medium text-[#92400E]">
                 Preferred language{" "}
@@ -209,7 +265,10 @@ export function InstructionBuilder({
               id="adviceEn"
               rows={2}
               value={adviceEn}
-              onChange={(e) => setAdviceEn(e.target.value)}
+              onChange={(e) => {
+                setAdviceEn(e.target.value);
+                clearStaleDraft();
+              }}
               placeholder="e.g. Give plenty of warm water. Do not skip doses."
               className="min-h-[52px] rounded-[10px] border-[#CBD5E1] bg-white text-base text-[#0F172A]"
             />
@@ -218,15 +277,51 @@ export function InstructionBuilder({
             <Label htmlFor="translationMode" className="text-sm font-semibold">
               Translation mode (Mayura)
             </Label>
-            <select
-              id="translationMode"
+            <Select.Root
               value={translationMode}
-              onChange={(e) => setTranslationMode(e.target.value as TranslationMode)}
-              className="flex h-[52px] w-full rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+              onValueChange={(value) => {
+                setTranslationMode(value as TranslationMode);
+                clearStaleDraft();
+              }}
             >
-              <option value="formal">Formal (strict wording)</option>
-              <option value="modern-colloquial">Modern colloquial (simpler spoken)</option>
-            </select>
+              <Select.Trigger
+                id="translationMode"
+                className="flex h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+              >
+                <Select.Value />
+                <Select.Icon>
+                  <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content
+                  position="popper"
+                  sideOffset={4}
+                  className="z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-white shadow-lg"
+                >
+                  <Select.Viewport className="p-1">
+                    <Select.Item
+                      value="formal"
+                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                    >
+                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      </Select.ItemIndicator>
+                      <Select.ItemText>Formal (strict wording)</Select.ItemText>
+                    </Select.Item>
+                    <Select.Item
+                      value="modern-colloquial"
+                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                    >
+                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      </Select.ItemIndicator>
+                      <Select.ItemText>Modern colloquial (simpler spoken)</Select.ItemText>
+                    </Select.Item>
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </div>
         </div>
 
@@ -235,7 +330,7 @@ export function InstructionBuilder({
             type="button"
             disabled={loading || activeOrderCount === 0}
             onClick={() => void buildDraft(false)}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#094A8C]"
+            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
           >
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -273,7 +368,7 @@ export function InstructionBuilder({
         ) : null}
 
         {draft ? (
-          <div className="space-y-4 rounded-[14px] border border-[#CBD5E1] bg-[#EEF2F6] p-4">
+          <div className="space-y-4 rounded-[14px] border border-[#CBD5E1] bg-[#E8F1FA] p-4">
             {!draft.checks.ok ? (
               <Alert className="border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]">
                 <ShieldAlert className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
@@ -305,7 +400,7 @@ export function InstructionBuilder({
                               : "formal",
                           )
                         }
-                        className="h-10 gap-1.5 rounded-[10px] border-[#B91C1C] bg-white text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                        className="min-h-12 gap-1.5 rounded-[10px] border-[#B91C1C] bg-white text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
                       >
                         <RotateCcw className="h-4 w-4" aria-hidden="true" />
                         Retry with{" "}

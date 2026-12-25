@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashBedsideToken, isBedsideLinkActive } from "@/lib/bedside";
+import { resolveActiveBedsideLink } from "@/lib/bedside";
 import { BEDSIDE_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
 import { loadFamilyGuides } from "@/lib/family-guides";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -9,25 +9,16 @@ export async function GET(
   context: { params: Promise<{ token: string }> },
 ) {
   const { token } = await context.params;
-  if (!token || token.length < 16) {
-    return NextResponse.json({ error: "Invalid bedside link." }, { status: 404 });
-  }
-
-  const tokenHash = hashBedsideToken(token);
   const admin = createSupabaseAdminClient();
 
-  const { data: link } = await admin
-    .from("bedside_links")
-    .select("token_hash, patient_id, expires_at, revoked_at")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
-
-  if (!link || !isBedsideLinkActive(link)) {
+  const linkResult = await resolveActiveBedsideLink(admin, token);
+  if (!linkResult.ok) {
     return NextResponse.json(
-      { error: "This bedside link has expired or been revoked." },
-      { status: 403 },
+      { error: linkResult.error },
+      { status: linkResult.status },
     );
   }
+  const { tokenHash, link } = linkResult;
 
   const [{ data: rows, error }, guides] = await Promise.all([
     admin
@@ -42,7 +33,11 @@ export async function GET(
   ]);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[api/b/replies] failed to load questions:", error);
+    return NextResponse.json(
+      { error: "Unable to load replies right now." },
+      { status: 500 },
+    );
   }
 
   const questions = await Promise.all(

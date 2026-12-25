@@ -31,6 +31,15 @@ export const SUPPORTED_LANGUAGES = [
 ] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
+export function isSupportedLanguage(
+  code: string | null | undefined,
+): code is SupportedLanguage {
+  return (
+    typeof code === "string" &&
+    (SUPPORTED_LANGUAGES as readonly string[]).includes(code)
+  );
+}
+
 export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   "hi-IN": "Hindi",
   "en-IN": "English",

@@ -1,7 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  canRoleAccessPath,
   isUserRole,
   requiredRoleForPath,
   roleHomePath,
@@ -33,38 +32,26 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Project uses ES256 asymmetric JWTs; getClaims verifies locally via cached JWKS.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const hasUser = typeof claimsData?.claims?.sub === "string";
 
   const { pathname } = request.nextUrl;
   const requiredRole = requiredRoleForPath(pathname);
 
-  if (requiredRole && !user) {
+  if (requiredRole && !hasUser) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (requiredRole || pathname === "/login" || pathname === "/")) {
+  // Staff pages and "/" verify full profile + role via getStaffSession().
+  // Only check my_role here when a signed-in user hits /login directly.
+  if (hasUser && pathname === "/login") {
     const { data: roleData } = await supabase.rpc("my_role");
     const role = isUserRole(roleData) ? roleData : null;
-
-    if (requiredRole) {
-      if (!role) {
-        const loginUrl = request.nextUrl.clone();
-        loginUrl.pathname = "/login";
-        loginUrl.searchParams.set("error", "no_role");
-        return NextResponse.redirect(loginUrl);
-      }
-      if (!canRoleAccessPath(role, pathname)) {
-        const target = request.nextUrl.clone();
-        target.pathname = roleHomePath(role);
-        target.search = "";
-        return NextResponse.redirect(target);
-      }
-    } else if (role && (pathname === "/login" || pathname === "/")) {
+    if (role) {
       const target = request.nextUrl.clone();
       target.pathname = roleHomePath(role);
       target.search = "";
@@ -76,7 +63,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|wav|mp3)$).*)",
-  ],
+  matcher: ["/login", "/doctor/:path*", "/nurse/:path*", "/dispensary/:path*"],
 };

@@ -3,16 +3,24 @@ import { type NurseClinicalNote } from "@/components/nurse-clinical-notes";
 import { NurseQuestionsInbox, type InboxQuestion } from "@/components/nurse-questions-inbox";
 import { NurseWorkspace, type NurseDose } from "@/components/nurse-workspace";
 import { StaffShell } from "@/components/staff-shell";
+import { roleHomePath } from "@/lib/auth";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
+
+function getDoseWindowStartIso(): string {
+  return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+}
 
 export default async function NursePage() {
   const session = await getStaffSession();
-  if (!session || session.role !== "nurse") redirect("/login");
+  if (!session) redirect("/login");
+  if (session.role !== "nurse") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();
+  const doseWindowStart = getDoseWindowStartIso();
   const [
     { data: patients },
-    { data: doseRows },
+    { data: dueDoseRows },
+    { data: recordedDoseRows },
     { data: questionRows },
     { data: patientNoteRows, error: clinicalNotesError },
     { data: staffRows },
@@ -27,8 +35,17 @@ export default async function NursePage() {
       .select(
         "id, order_id, due_at, status, reason, recorded_at, medication_orders(patient_id, drug_name, dose, route, food, status)",
       )
-      .neq("status", "cancelled")
+      .eq("status", "due")
       .order("due_at", { ascending: true }),
+    supabase
+      .from("dose_events")
+      .select(
+        "id, order_id, due_at, status, reason, recorded_at, medication_orders(patient_id, drug_name, dose, route, food, status)",
+      )
+      .in("status", ["given", "held", "missed"])
+      .gte("due_at", doseWindowStart)
+      .order("recorded_at", { ascending: false })
+      .limit(150),
     supabase
       .from("questions")
       .select(
@@ -48,6 +65,8 @@ export default async function NursePage() {
       .limit(10, { referencedTable: "clinical_notes" }),
     supabase.from("staff_profiles").select("id, full_name"),
   ]);
+
+  const doseRows = [...(dueDoseRows ?? []), ...(recordedDoseRows ?? [])];
 
   const staffNameById = new Map<string, string>(
     (staffRows ?? []).map((profile) => [profile.id, profile.full_name]),

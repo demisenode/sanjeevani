@@ -5,6 +5,8 @@ import {
   createOrderSchema,
   dispenseOrderSchema,
   findOrderWarnings,
+  formatDateTimeIST,
+  formatTimeIST,
   isDoseOverdue,
   recordDoseSchema,
 } from "../lib/orders";
@@ -94,4 +96,11 @@ test("recordDoseSchema requires reason for held and missed, optional for given",
     recordDoseSchema.safeParse({ status: "held", reason: "Patient vomiting" }).success,
     true,
   );
+});
+
+test("formatTimeIST and formatDateTimeIST render midnight as 00:00, not 24:00", () => {
+  const midnightUtc = "2026-01-01T18:30:00Z";
+  assert.equal(formatTimeIST(midnightUtc), "00:00");
+  assert.match(formatDateTimeIST(midnightUtc), /00:00$/);
+  assert.doesNotMatch(formatDateTimeIST(midnightUtc), /24:00/);
 });

@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { DispensaryWorkspace, type DispensaryOrder } from "@/components/dispensary-workspace";
 import { StaffShell } from "@/components/staff-shell";
+import { roleHomePath } from "@/lib/auth";
 import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/server";
 
 export default async function DispensaryPage() {
   const session = await getStaffSession();
-  if (!session || session.role !== "dispensary") redirect("/login");
+  if (!session) redirect("/login");
+  if (session.role !== "dispensary") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();
   const { data: rows } = await supabase

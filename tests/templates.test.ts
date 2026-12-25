@@ -5,6 +5,7 @@ import {
   getTemplate,
   hasNativeTemplate,
   renderDoseLines,
+  renderFullSchedule,
   supportedTemplateLanguages,
 } from "../lib/templates";
 
@@ -17,8 +18,31 @@ const sampleOrder = {
   days: 5,
 };
 
+const secondOrder = {
+  drug_name: "Amoxicillin",
+  dose: "250 mg",
+  route: "IV",
+  times: ["09:00"],
+  food: "before",
+  days: 1,
+};
+
 // Expected wording is kept separate from the renderers.
-const durationWords = {
+const singularDurationWords = {
+  "bn-IN": "দিনের জন্য",
+  "en-IN": "day",
+  "gu-IN": "દિવસ સુધી",
+  "hi-IN": "दिन तक",
+  "kn-IN": "ದಿನದವರೆಗೆ",
+  "ml-IN": "ദിവസത്തേക്ക്",
+  "mr-IN": "दिवसासाठी",
+  "od-IN": "ଦିନ ପାଇଁ",
+  "pa-IN": "ਦਿਨ ਲਈ",
+  "ta-IN": "நாளுக்கு",
+  "te-IN": "రోజు పాటు",
+} as const;
+
+const pluralDurationWords = {
   "bn-IN": "দিনের জন্য",
   "en-IN": "days",
   "gu-IN": "દિવસ સુધી",
@@ -30,6 +54,19 @@ const durationWords = {
   "pa-IN": "ਦਿਨਾਂ ਲਈ",
   "ta-IN": "நாட்களுக்கு",
   "te-IN": "రోజుల పాటు",
+} as const;
+
+const clockWords = {
+  "bn-IN": "টায়",
+  "gu-IN": "વાગ્યે",
+  "hi-IN": "बजे",
+  "kn-IN": "ಗಂಟೆಗೆ",
+  "ml-IN": "മണിക്ക്",
+  "mr-IN": "वाजता",
+  "od-IN": "ଟାରେ",
+  "pa-IN": "ਵਜੇ",
+  "ta-IN": "மணிக்கு",
+  "te-IN": "గంటలకు",
 } as const;
 
 const expectedLabels = {
@@ -91,15 +128,15 @@ test("hi-IN template preserves drug name, dose, times, and days verbatim", () =>
   const [line] = renderDoseLines([sampleOrder], "hi-IN");
   assert.ok(line.includes("Paracetamol"));
   assert.ok(line.includes("500 mg"));
-  assert.ok(line.includes("08:00, 20:00"));
-  assert.ok(line.includes("5 दिन"));
+  assert.ok(line.includes("08:00, 20:00 बजे,"));
+  assert.ok(line.includes("5 दिन तक"));
 });
 
 test("ta-IN template preserves drug name, dose, times, and days verbatim", () => {
   const [line] = renderDoseLines([sampleOrder], "ta-IN");
   assert.ok(line.includes("Paracetamol"));
   assert.ok(line.includes("500 mg"));
-  assert.ok(line.includes("08:00, 20:00"));
+  assert.ok(line.includes("08:00, 20:00 மணிக்கு,"));
   assert.ok(line.includes("5 நாட்களுக்கு"));
 });
 
@@ -114,8 +151,14 @@ test("all 8 additional languages have fixed templates preserving confirmed field
     const [line] = renderDoseLines([sampleOrder], language);
     assert.ok(line.includes("Paracetamol"), `${language} should preserve drug name`);
     assert.ok(line.includes("500 mg"), `${language} should preserve dose`);
-    assert.ok(line.includes("08:00, 20:00"), `${language} should preserve times with ASCII digits`);
-    assert.ok(line.includes(` 5 ${durationWords[language]}`), `${language} should preserve day count with ASCII digits`);
+    assert.ok(
+      line.includes(`08:00, 20:00 ${clockWords[language]},`),
+      `${language} should preserve times with clock word and ASCII digits`,
+    );
+    assert.ok(
+      line.includes(` 5 ${pluralDurationWords[language]}`),
+      `${language} should preserve day count with ASCII digits`,
+    );
     assert.ok(!line.includes("Give "), `${language} should not fall back to English`);
   }
 });
@@ -148,9 +191,54 @@ test("route and food labels render for every language", () => {
           ? `500 mg ${routeLabel} ${foodLabel} at `
           : `500 mg ${routeLabel}, ${foodLabel}, `;
         assert.ok(line.includes(expectedPhrase), `${language}: ${route}/${food} should render ${expectedPhrase}`);
-        const duration = language === "en-IN" ? "for 1 day." : ` 1 ${durationWords[language]} `;
+        const duration = language === "en-IN"
+          ? "for 1 day."
+          : ` 1 ${singularDurationWords[language]} `;
         assert.ok(line.includes(duration), `${language} should render a one-day duration`);
       }
     }
+  }
+});
+
+test("singular days === 1 vs plural days > 1 formatting across all languages", () => {
+  for (const language of SUPPORTED_LANGUAGES) {
+    const [oneDay] = renderDoseLines([{ ...sampleOrder, days: 1 }], language);
+    const [fiveDays] = renderDoseLines([{ ...sampleOrder, days: 5 }], language);
+
+    if (language === "en-IN") {
+      assert.ok(oneDay.endsWith("for 1 day."), `${language} singular should end with 'for 1 day.'`);
+      assert.ok(fiveDays.endsWith("for 5 days."), `${language} plural should end with 'for 5 days.'`);
+    } else {
+      assert.ok(
+        oneDay.includes(` 1 ${singularDurationWords[language]} `),
+        `${language} singular should include '${singularDurationWords[language]}'`,
+      );
+      assert.ok(
+        fiveDays.includes(` 5 ${pluralDurationWords[language]} `),
+        `${language} plural should include '${pluralDurationWords[language]}'`,
+      );
+    }
+  }
+});
+
+test("unknown route falls back to trimmed route string across all languages", () => {
+  for (const language of SUPPORTED_LANGUAGES) {
+    const [line] = renderDoseLines(
+      [{ ...sampleOrder, route: "  Sublingual  " }],
+      language,
+    );
+    assert.ok(line.includes("Sublingual"), `${language} should preserve unknown route trimmed`);
+    assert.ok(!line.includes("  Sublingual  "), `${language} should trim unknown route`);
+  }
+});
+
+test("renderFullSchedule joins multiple orders with newlines", () => {
+  for (const language of SUPPORTED_LANGUAGES) {
+    const lines = renderDoseLines([sampleOrder, secondOrder], language);
+    const full = renderFullSchedule([sampleOrder, secondOrder], language);
+    assert.equal(lines.length, 2);
+    assert.equal(full, `${lines[0]}\n${lines[1]}`);
+    assert.ok(lines[0].includes("Paracetamol"));
+    assert.ok(lines[1].includes("Amoxicillin"));
   }
 });

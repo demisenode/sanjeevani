@@ -1,7 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { SarvamAIClient } from "sarvamai";
 import { z } from "zod";
+import { TRIAGE_JSON_SCHEMA } from "../lib/bedside";
 import { BEDSIDE_BUCKET, DAY1_SMOKE_AUDIO_PATH } from "../lib/constants";
+import { ORDER_EXTRACT_JSON_SCHEMA } from "../lib/sarvam/order-extract";
 
 try {
   process.loadEnvFile(".env.local");
@@ -115,24 +117,7 @@ async function main() {
       max_tokens: 512,
       response_format: {
         type: "json_schema",
-        json_schema: {
-          name: "order_extract",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              drug_name: { type: ["string", "null"] },
-              dose: { type: ["string", "null"] },
-              route: { type: ["string", "null"] },
-              times: { type: "array", items: { type: "string" } },
-              food: { type: ["string", "null"], enum: ["before", "after", "any", null] },
-              days: { type: ["integer", "null"] },
-              unclear: { type: "array", items: { type: "string" } },
-            },
-            required: ["drug_name", "dose", "route", "times", "food", "days", "unclear"],
-            additionalProperties: false,
-          },
-        },
+        json_schema: ORDER_EXTRACT_JSON_SCHEMA,
       },
     }),
   );
@@ -158,20 +143,7 @@ async function main() {
       max_tokens: 256,
       response_format: {
         type: "json_schema",
-        json_schema: {
-          name: "triage_decision",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              action: { type: "string", enum: ["answer", "escalate"] },
-              line_index: { type: ["integer", "null"] },
-              urgent: { type: "boolean" },
-            },
-            required: ["action", "line_index", "urgent"],
-            additionalProperties: false,
-          },
-        },
+        json_schema: TRIAGE_JSON_SCHEMA,
       },
     }),
   );

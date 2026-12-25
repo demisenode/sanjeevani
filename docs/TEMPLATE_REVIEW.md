@@ -153,3 +153,20 @@ Prototype status: **unverified drafts for hackathon demo only.** All 11 Bulbul l
 | `route.topical` | `చర్మంపై` | Needs native review |
 | `route.inhaled` | `శ్వాస ద్వారా` | Needs native review |
 | `doseLine` | `${drug_name} ${dose} ${route}, ${food}, సమయం ${times} గంటలకు, ${days} రోజుల పాటు ఇవ్వండి.` | Needs native review |
+
+## Phase 4A Additions — Native-Speaker Review Required (`dose-safety-gate` rule 5)
+
+All 11 template files were consolidated into `lib/templates/index.ts`. The following new/changed strings are **unverified drafts** and require native-speaker review before clinical use:
+
+| Scope | Language | Added / changed string | Status |
+| --- | --- | --- | --- |
+| Clock word | `bn-IN` | `সময় ${times} টায়,` (added `টায়`) | Needs native review |
+| Clock word | `ml-IN` | `സമയം ${times} മണിക്ക്,` (added `മണിക്ക്`) | Needs native review |
+| Clock word | `od-IN` | `ସମୟ ${times} ଟାରେ,` (added `ଟାରେ`) | Needs native review |
+| Clock word | `ta-IN` | `நேரம் ${times} மணிக்கு,` (added `மணிக்கு`) | Needs native review |
+| Singular `dayOne` | `kn-IN` | `ದಿನದವರೆಗೆ` (plural: `ದಿನಗಳವರೆಗೆ`) | Needs native review |
+| Singular `dayOne` | `mr-IN` | `दिवसासाठी` (plural: `दिवसांसाठी`) | Needs native review |
+| Singular `dayOne` | `pa-IN` | `ਦਿਨ ਲਈ` (plural: `ਦਿਨਾਂ ਲਈ`) | Needs native review |
+| Singular `dayOne` | `ta-IN` | `நாளுக்கு` (plural: `நாட்களுக்கு`) | Needs native review |
+| Singular `dayOne` | `te-IN` | `రోజు పాటు` (plural: `రోజుల పాటు`) | Needs native review |
+| Invariant `dayOne === dayOther` | `bn-IN`, `gu-IN`, `hi-IN`, `ml-IN`, `od-IN` | `দিনের জন্য`, `દિવસ સુધી`, `दिन तक`, `ദിവസത്തേക്ക്`, `ଦିନ ପାଇଁ` | Needs native review |

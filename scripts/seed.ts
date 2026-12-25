@@ -113,6 +113,7 @@ async function main() {
         email: staff.email,
         password,
         email_confirm: true,
+        app_metadata: { role: staff.role },
         user_metadata: { full_name: staff.fullName, role: staff.role },
       });
       if (createError || !created.user) {
@@ -121,6 +122,11 @@ async function main() {
       user = created.user;
       console.log(`Created staff auth user: ${staff.email} (${staff.role})`);
     } else {
+      if (user.app_metadata?.role !== staff.role) {
+        await admin.auth.admin.updateUserById(user.id, {
+          app_metadata: { ...user.app_metadata, role: staff.role },
+        });
+      }
       console.log(`Existing staff auth user: ${staff.email} (${staff.role})`);
     }
 

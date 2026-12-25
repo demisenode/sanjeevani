@@ -21,7 +21,7 @@ export interface FamilyApprovedGuide {
  */
 export async function loadFamilyGuides(patientId: string): Promise<FamilyApprovedGuide[]> {
   const admin = createSupabaseAdminClient();
-  const { data: instructionRows } = await admin
+  const { data: instructionRows, error } = await admin
     .from("bedside_instructions")
     .select("language, translated, audio_path, status, approved_by, approved_at, checks")
     .eq("patient_id", patientId)
@@ -29,11 +29,13 @@ export async function loadFamilyGuides(patientId: string): Promise<FamilyApprove
     .not("approved_by", "is", null)
     .order("approved_at", { ascending: false });
 
-  const seenLangs = new Set<string>();
-  const guides: FamilyApprovedGuide[] = [];
+  if (error) {
+    throw new Error(`Failed to load approved family guides: ${error.message}`);
+  }
 
-  for (const row of instructionRows ?? []) {
-    if (seenLangs.has(row.language)) continue;
+  const seenLangs = new Set<string>();
+  const latestRows = (instructionRows ?? []).filter((row) => {
+    if (seenLangs.has(row.language)) return false;
     const checksOk = (row.checks as { ok?: unknown } | null)?.ok === true;
     if (
       !canFamilyViewInstruction({
@@ -42,23 +44,27 @@ export async function loadFamilyGuides(patientId: string): Promise<FamilyApprove
         checksOk,
       })
     ) {
-      continue;
+      return false;
     }
     seenLangs.add(row.language);
-    let audioUrl: string | null = null;
-    if (row.audio_path) {
-      const { data: signed } = await admin.storage
-        .from(BEDSIDE_BUCKET)
-        .createSignedUrl(row.audio_path, SIGNED_URL_TTL_SECONDS);
-      audioUrl = signed?.signedUrl ?? null;
-    }
-    guides.push({
-      language: row.language as SupportedLanguage,
-      lines: splitApprovedLines(row.translated),
-      audioUrl,
-      approvedAt: row.approved_at,
-    });
-  }
+    return true;
+  });
 
-  return guides;
+  return Promise.all(
+    latestRows.map(async (row) => {
+      let audioUrl: string | null = null;
+      if (row.audio_path) {
+        const { data: signed } = await admin.storage
+          .from(BEDSIDE_BUCKET)
+          .createSignedUrl(row.audio_path, SIGNED_URL_TTL_SECONDS);
+        audioUrl = signed?.signedUrl ?? null;
+      }
+      return {
+        language: row.language as SupportedLanguage,
+        lines: splitApprovedLines(row.translated),
+        audioUrl,
+        approvedAt: row.approved_at,
+      };
+    }),
+  );
 }

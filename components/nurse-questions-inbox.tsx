@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
+import { Label } from "@/components/ui/label";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
 import { formatDateTimeIST } from "@/lib/orders";
 
@@ -51,7 +51,6 @@ interface NurseQuestionsInboxProps {
 
 export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
   const router = useRouter();
-  useRealtimeRefresh(["questions"], "nurse-questions-inbox");
 
   const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
   const [previews, setPreviews] = useState<Record<string, ReplyPreview>>({});
@@ -381,23 +380,30 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                     </div>
                   ) : (
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <Textarea
-                        rows={2}
-                        value={draftReplies[q.id] ?? ""}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          bumpRevision(q.id);
-                          setDraftReplies((prev) => ({ ...prev, [q.id]: value }));
-                          clearPreview(q.id);
-                        }}
-                        placeholder="Write a clear English reply (auto-translated & spoken)..."
-                        className="min-h-[52px] flex-1 rounded-[10px] border-[#CBD5E1] bg-white text-sm"
-                      />
+                      <div className="flex-1 space-y-1">
+                        <Label htmlFor={`reply-${q.id}`} className="sr-only">
+                          Reply in English for Bed {q.bed_number}
+                        </Label>
+                        <Textarea
+                          id={`reply-${q.id}`}
+                          aria-label={`Reply in English for Bed ${q.bed_number}`}
+                          rows={2}
+                          value={draftReplies[q.id] ?? ""}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            bumpRevision(q.id);
+                            setDraftReplies((prev) => ({ ...prev, [q.id]: value }));
+                            clearPreview(q.id);
+                          }}
+                          placeholder="Write a clear English reply (auto-translated & spoken)..."
+                          className="min-h-[52px] rounded-[10px] border-[#CBD5E1] bg-white text-sm"
+                        />
+                      </div>
                       <Button
                         type="button"
                         disabled={previewingIds.has(q.id) || sendingIds.has(q.id)}
                         onClick={() => void requestPreview(q.id)}
-                        className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-sm font-semibold text-white hover:bg-[#094A8C]"
+                        className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-sm font-semibold text-white hover:bg-[#084785]"
                       >
                         {previewingIds.has(q.id) ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
