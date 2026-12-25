@@ -85,8 +85,8 @@ Last updated: Dec 25, 2026 (Sarvam Year-End Hackathon; submissions close 12 AM I
   - No `update_order()` RPC exists.
 
 ## Remaining work
-- **Day 1 deploy pending**: `npx vercel login` (or connect GitHub remote + Vercel project), configure env vars on Vercel (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SARVAM_API_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_DEMO_MODE`, optional `SEED_PASSWORD`), confirm live HTTPS URL.
-- **Repo hygiene**: commit `b1270c1` includes `.agents/` (including `logo-design` SVG assets); decide whether to trim before pushing. `skills-lock.json` is currently untracked.
+- **Day 1 deployed**: `https://sanjeevani-rust.vercel.app` (Vercel project `jaggu762s-projects/sanjeevani`, all 6 env vars configured in `production`). Note: Deployment Protection (`vercel_authentication`) is currently enabled on the Vercel project — disable it in Vercel Project Settings before sharing with judges. `NEXT_PUBLIC_APP_URL` updated to `https://sanjeevani-rust.vercel.app` (takes effect on next deploy).
+- **Repo hygiene**: `.agents/`, `skills-lock.json`, `scripts/install-skills.sh`, and `docs/brand/` added to `.gitignore`; `.agents/` and `scripts/install-skills.sh` untracked from git index (kept locally). `README.md` and `DESIGN.md` added.
 - **Day 2 (Dec 26)**: `create_order` form + server allergy/duplicate warning, dispensary search + `dispense_order`, nurse due-dose checklist + overdue calculation + `record_dose`, Supabase Realtime sync across two devices.
 - **Day 3 (Dec 27)**: mic recorder, `/api/sarvam/transcribe`, `/api/orders/extract`, confirm flow, fixed `lib/templates/{lang}.ts`, safety gate (chunked back-translation, digit/word normalization, drug name & negation checks), TTS caching by SHA-256, `/api/instructions/{draft,publish}`, demo tamper button, unit tests.
 - **Day 4 (Dec 28)**: QR generation (`bedside_links`), `/b/[token]`, `/api/b/[token]/ask` (danger words + triage), `/api/questions/[id]/reply` + back-translation, nurse inbox, vitals/handoff note.

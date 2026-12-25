@@ -5,8 +5,8 @@
 - [x] Apply migration, seed script, login and role routing
 - [x] scripts/smoke.ts: one call each to STT, translate, TTS, chat
 - [x] Document IA and Day 1 progress in docs/IA_AND_PROGRESS.md
-- [ ] Deploy to Vercel (pending Vercel login / GitHub remote)
-Done when: live URL, three logins work, a Hindi audio file plays. (Local verified; live URL pending Vercel auth.)
+- [x] Deploy to Vercel (`https://sanjeevani-rust.vercel.app`)
+Done when: live URL, three logins work, a Hindi audio file plays. (Live URL verified `HTTP 200` on `/login`; disable Vercel Deployment Protection before judge sharing.)
 
 ## Day 2, Dec 26: core loop by typing
 - [ ] Order form (create_order), dispense, dose list, record dose, Realtime

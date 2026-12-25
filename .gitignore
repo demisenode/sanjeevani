@@ -42,3 +42,19 @@ next-env.d.ts
 # supabase temp
 supabase/.branches
 supabase/.temp
+
+# agent skills & local tooling (keep repo code-focused)
+.agents/
+.claude/
+.cursor/
+skills-lock.json
+scripts/install-skills.sh
+
+# local design/brand scratch assets
+docs/brand/
+
+# editor & OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
