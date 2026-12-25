@@ -9,7 +9,7 @@
 Done when: live URL, three logins work, a Hindi audio file plays. (Live URL verified `HTTP 200` on `/login`; disable Vercel Deployment Protection before judge sharing.)
 
 ## Day 2, Dec 26: core loop by typing
-- [ ] Order form (create_order), dispense, dose list, record dose, Realtime
+- [x] Order form (create_order), dispense, dose list, record dose, Realtime (code + unit tests + build verified; live 2-device QA next)
 Done when: two devices update without refresh.
 
 ## Day 3, Dec 27: AI pipeline
