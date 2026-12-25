@@ -19,6 +19,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
+import {
+  VoiceOrderDictation,
+  type VoiceDraftResult,
+} from "@/components/voice-order-dictation";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
 import {
   FOOD_OPTIONS,
@@ -79,6 +83,10 @@ export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
 
   const [serverWarnings, setServerWarnings] = useState<OrderWarning[] | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<{
+    unclear: string[];
+    appliedPreset: string | null;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -114,8 +122,37 @@ export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
     setSelectedPatientId(patientId);
     setServerWarnings(null);
     setAcknowledged(false);
+    setDraftNotice(null);
     setError(null);
     setSuccess(null);
+  }
+
+  function applyVoiceDraft({ draft, appliedPreset }: VoiceDraftResult) {
+    setError(null);
+    setSuccess(null);
+    setServerWarnings(null);
+    setAcknowledged(false);
+
+    if (draft.drug_name !== null) setDrugName(draft.drug_name);
+    else setDrugName("");
+    if (draft.dose !== null) setDose(draft.dose);
+    else setDose("");
+    if (draft.route !== null) {
+      const matched = ROUTE_OPTIONS.find(
+        (opt) => opt.toLowerCase() === draft.route?.toLowerCase(),
+      );
+      if (matched) setRoute(matched);
+    }
+    if (draft.times.length > 0) setTimesText(draft.times.join(", "));
+    else setTimesText("");
+    if (draft.food !== null) setFood(draft.food);
+    if (draft.days !== null) setDays(String(draft.days));
+    else setDays("");
+
+    setDraftNotice({
+      unclear: draft.unclear,
+      appliedPreset,
+    });
   }
 
   function applyPreset(preset: keyof typeof FREQUENCY_PRESETS) {
@@ -181,6 +218,7 @@ export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
       setDose("");
       setServerWarnings(null);
       setAcknowledged(false);
+      setDraftNotice(null);
       router.refresh();
     } catch {
       setError("Network error while saving order. Check connection and try again.");
@@ -315,7 +353,38 @@ export function DoctorWorkspace({ patients, orders }: DoctorWorkspaceProps) {
                   )}
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                <VoiceOrderDictation
+                  key={selectedPatient.id}
+                  patientId={selectedPatient.id}
+                  onDraftReady={applyVoiceDraft}
+                />
+
+                {draftNotice ? (
+                  <Alert className="border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]">
+                    <AlertTriangle className="h-5 w-5 text-[#92400E]" aria-hidden="true" />
+                    <AlertTitle className="font-bold text-[#92400E]">
+                      Draft — confirm before saving
+                    </AlertTitle>
+                    <AlertDescription className="mt-1 space-y-1 text-sm text-[#92400E]">
+                      <p>
+                        Review every extracted field below before clicking{" "}
+                        <strong>Confirm &amp; save order</strong>.
+                        {draftNotice.appliedPreset
+                          ? ` Default ${draftNotice.appliedPreset} clock times were filled from the code table — confirm they match your intent.`
+                          : ""}
+                      </p>
+                      {draftNotice.unclear.length > 0 ? (
+                        <ul className="list-disc pl-5">
+                          {draftNotice.unclear.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
