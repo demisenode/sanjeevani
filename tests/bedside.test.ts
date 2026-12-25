@@ -77,3 +77,18 @@ test("replyQuestionSchema rejects blank nurse reply", () => {
     true,
   );
 });
+
+test("replyQuestionSchema accepts an optional preview flag and rejects non-boolean values", () => {
+  const preview = replyQuestionSchema.safeParse({
+    replyEn: "Please wait, nurse is coming.",
+    preview: true,
+  });
+  assert.equal(preview.success, true);
+  if (preview.success) {
+    assert.equal(preview.data.preview, true);
+  }
+  assert.equal(
+    replyQuestionSchema.safeParse({ replyEn: "Please wait.", preview: "yes" }).success,
+    false,
+  );
+});

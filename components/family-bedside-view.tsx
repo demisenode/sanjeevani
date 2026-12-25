@@ -79,6 +79,8 @@ export function FamilyBedsideView({
 
   const activeGuide =
     guides.find((g) => g.language === selectedLang) ?? guides[0] ?? null;
+  // If the selected guide disappears (e.g. doctor revoked that language), use the first available one.
+  const activeLanguage = activeGuide?.language ?? selectedLang;
 
   useEffect(() => {
     let active = true;
@@ -121,6 +123,17 @@ export function FamilyBedsideView({
       el.pause();
       setPlaying(false);
     }
+  }
+
+  function switchLanguage(language: SupportedLanguage) {
+    if (language === activeLanguage) return;
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
+    setPlaying(false);
+    setSelectedLang(language);
   }
 
   async function submitAskPayload(body: FormData | string, isJson: boolean) {
@@ -193,7 +206,7 @@ export function FamilyBedsideView({
         const blob = new Blob(chunksRef.current, { type });
         const formData = new FormData();
         formData.append("audio", new File([blob], `question.${ext}`, { type }));
-        formData.append("language", selectedLang);
+        formData.append("language", activeLanguage);
         void submitAskPayload(formData, false);
       };
       recorder.start();
@@ -235,14 +248,11 @@ export function FamilyBedsideView({
               key={pill.code}
               type="button"
               role="tab"
-              aria-selected={selectedLang === pill.code}
-              onClick={() => {
-                setSelectedLang(pill.code);
-                setPlaying(false);
-              }}
+              aria-selected={activeLanguage === pill.code}
+              onClick={() => switchLanguage(pill.code)}
               className={cn(
                 "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors",
-                selectedLang === pill.code
+                activeLanguage === pill.code
                   ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
                   : "border-[#CBD5E1] bg-white text-[#0F172A]",
               )}
@@ -257,14 +267,11 @@ export function FamilyBedsideView({
                 key={g.language}
                 type="button"
                 role="tab"
-                aria-selected={selectedLang === g.language}
-                onClick={() => {
-                  setSelectedLang(g.language);
-                  setPlaying(false);
-                }}
+                aria-selected={activeLanguage === g.language}
+                onClick={() => switchLanguage(g.language)}
                 className={cn(
                   "min-h-[48px] rounded-full border px-5 text-base font-semibold transition-colors",
-                  selectedLang === g.language
+                  activeLanguage === g.language
                     ? "border-[#0B5CAD] bg-[#0B5CAD] text-white"
                     : "border-[#CBD5E1] bg-white text-[#0F172A]",
                 )}
@@ -307,6 +314,7 @@ export function FamilyBedsideView({
               </p>
               {activeGuide.audioUrl ? (
                 <audio
+                  key={activeGuide.language}
                   ref={audioRef}
                   src={activeGuide.audioUrl}
                   onEnded={() => setPlaying(false)}
@@ -441,7 +449,7 @@ export function FamilyBedsideView({
             disabled={asking || recording || !questionText.trim()}
             onClick={() =>
               void submitAskPayload(
-                JSON.stringify({ text: questionText, language: selectedLang }),
+                JSON.stringify({ text: questionText, language: activeLanguage }),
                 true,
               )
             }

@@ -77,7 +77,7 @@ export async function POST(
     }
   }
 
-  const { replyEn } = parsed.data;
+  const { replyEn, preview } = parsed.data;
   let replyTranslated = replyEn;
   let replyBackTranslation = replyEn;
 
@@ -104,8 +104,20 @@ export async function POST(
     );
   }
 
+  // Preview mode: let the nurse verify the back-translation before anything reaches the family.
+  if (preview) {
+    return NextResponse.json({
+      ok: true,
+      preview: true,
+      language: targetLang,
+      replyTranslated,
+      replyBackTranslation,
+    });
+  }
+
   let replyAudioPath: string | null = null;
   let replyAudioUrl: string | null = null;
+  let audioWarning: string | null = null;
   try {
     const hash = computeTtsCacheKey({
       model: TTS_MODEL,
@@ -133,8 +145,15 @@ export async function POST(
       .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
     replyAudioPath = path;
     replyAudioUrl = signed?.signedUrl ?? null;
-  } catch {
+    if (!replyAudioUrl) {
+      replyAudioPath = null;
+      audioWarning =
+        "Reply saved as text only — the audio link could not be created. The family will read the reply.";
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Speech synthesis failed.";
     replyAudioPath = null;
+    audioWarning = `Reply saved as text only — Sarvam text-to-speech failed: ${msg}. The family will read the reply.`;
   }
 
   const repliedAt = new Date().toISOString();
@@ -160,6 +179,7 @@ export async function POST(
     replyTranslated,
     replyBackTranslation,
     replyAudioUrl,
+    audioWarning,
     repliedAt,
   });
 }
