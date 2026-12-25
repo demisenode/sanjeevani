@@ -8,6 +8,8 @@
 
 *Speak the order. Verify every dose. Deliver clear audio in the family's language.*
 
+**[Live Demo](https://sanjeevani-rust.vercel.app)** · [Demo Accounts](#demo-accounts) · [Quick Start](#quick-start)
+
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Realtime-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
