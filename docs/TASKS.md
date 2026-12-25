@@ -1,0 +1,33 @@
+# Plan. Tick as you go. Deploy on Day 1 and keep it deployed.
+
+## Day 1, Dec 25: foundation
+- [x] Next.js app, shadcn, env validation, .gitignore covers .env*
+- [x] Apply migration, seed script, login and role routing
+- [x] scripts/smoke.ts: one call each to STT, translate, TTS, chat
+- [ ] Deploy to Vercel (pending Vercel login / GitHub remote)
+Done when: live URL, three logins work, a Hindi audio file plays. (Local verified; live URL pending Vercel auth.)
+
+## Day 2, Dec 26: core loop by typing
+- [ ] Order form (create_order), dispense, dose list, record dose, Realtime
+Done when: two devices update without refresh.
+
+## Day 3, Dec 27: AI pipeline
+- [ ] Mic recorder, transcribe, extract, confirm
+- [ ] Templates, safety gate, audio, publish, tests
+Done when: a spoken order becomes approved audio; an altered number blocks publishing.
+
+## Day 4, Dec 28: family side
+- [ ] QR, /b/[token], ask, escalate, nurse reply, vitals
+Done when: a question from a real phone appears on the nurse screen.
+
+## Day 5, Dec 29: ship
+- [ ] Freeze features by noon, test on phone and desktop, README, demo video, submit by evening
+
+Cut order if late: vitals, voice notes, language switch, spoken nurse reply.
+Never cut: safety gate, escalation.
+
+## Human only (the agent cannot do these)
+- [ ] Confirm the Open Initiative track on Discord
+- [ ] Native speaker checks Hindi and Tamil templates
+- [ ] Social posts tagging @SarvamAI and @SarvamForDevs, added via the site form
+- [ ] Product feedback form; final submission by the method announced on Discord

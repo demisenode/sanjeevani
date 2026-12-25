@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  canRoleAccessPath,
+  isUserRole,
+  requiredRoleForPath,
+  resolvePostLoginRedirect,
+} from "../lib/auth";
+
+test("isUserRole validates only staff roles", () => {
+  assert.equal(isUserRole("doctor"), true);
+  assert.equal(isUserRole("nurse"), true);
+  assert.equal(isUserRole("dispensary"), true);
+  assert.equal(isUserRole("admin"), false);
+  assert.equal(isUserRole(null), false);
+});
+
+test("requiredRoleForPath protects role workspaces only", () => {
+  assert.equal(requiredRoleForPath("/doctor"), "doctor");
+  assert.equal(requiredRoleForPath("/doctor/orders"), "doctor");
+  assert.equal(requiredRoleForPath("/nurse"), "nurse");
+  assert.equal(requiredRoleForPath("/dispensary"), "dispensary");
+  assert.equal(requiredRoleForPath("/login"), null);
+  assert.equal(requiredRoleForPath("/b/abc123"), null);
+});
+
+test("canRoleAccessPath enforces strict role separation", () => {
+  assert.equal(canRoleAccessPath("doctor", "/doctor"), true);
+  assert.equal(canRoleAccessPath("doctor", "/nurse"), false);
+  assert.equal(canRoleAccessPath("nurse", "/dispensary"), false);
+  assert.equal(canRoleAccessPath("dispensary", "/dispensary"), true);
+  assert.equal(canRoleAccessPath(null, "/doctor"), false);
+  assert.equal(canRoleAccessPath(null, "/b/token"), true);
+});
+
+test("resolvePostLoginRedirect sends each role to its workspace", () => {
+  assert.equal(resolvePostLoginRedirect("doctor"), "/doctor");
+  assert.equal(resolvePostLoginRedirect("nurse"), "/nurse");
+  assert.equal(resolvePostLoginRedirect("dispensary"), "/dispensary");
+  assert.equal(resolvePostLoginRedirect(null), "/login?error=no_role");
+});
