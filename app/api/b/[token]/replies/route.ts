@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashBedsideToken, isBedsideLinkActive } from "@/lib/bedside";
 import { BEDSIDE_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
+import { loadFamilyGuides } from "@/lib/family-guides";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function GET(
@@ -28,14 +29,17 @@ export async function GET(
     );
   }
 
-  const { data: rows, error } = await admin
-    .from("questions")
-    .select(
-      "id, original_text, urgent, status, reply_translated, reply_audio_path, created_at, replied_at",
-    )
-    .eq("link_token_hash", tokenHash)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const [{ data: rows, error }, guides] = await Promise.all([
+    admin
+      .from("questions")
+      .select(
+        "id, original_text, urgent, status, reply_translated, reply_audio_path, created_at, replied_at",
+      )
+      .eq("link_token_hash", tokenHash)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    loadFamilyGuides(link.patient_id),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -63,5 +67,5 @@ export async function GET(
     }),
   );
 
-  return NextResponse.json({ questions });
+  return NextResponse.json({ questions, guides });
 }

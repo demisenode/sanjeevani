@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertOctagon,
@@ -41,6 +41,8 @@ interface ReplyPreview {
   language: string;
   translated: string;
   backTranslation: string;
+  /** Draft revision this preview belongs to; edits bump the revision and invalidate it. */
+  revision: number;
 }
 
 interface NurseQuestionsInboxProps {
@@ -53,8 +55,8 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
 
   const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
   const [previews, setPreviews] = useState<Record<string, ReplyPreview>>({});
-  const [previewingId, setPreviewingId] = useState<string | null>(null);
-  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [previewingIds, setPreviewingIds] = useState<Set<string>>(() => new Set());
+  const [sendingIds, setSendingIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [lastSent, setLastSent] = useState<{
     id: string;
@@ -63,7 +65,18 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
     audioWarning: string | null;
   } | null>(null);
 
+  // Per-question draft revisions and in-flight sends. Refs guard against stale async responses
+  // and double-clicks before React state has flushed.
+  const revisionsRef = useRef<Record<string, number>>({});
+  const sendingRef = useRef<Set<string>>(new Set());
+
   const urgentOpen = questions.filter((q) => q.status === "open" && q.urgent);
+
+  function bumpRevision(questionId: string): number {
+    const next = (revisionsRef.current[questionId] ?? 0) + 1;
+    revisionsRef.current[questionId] = next;
+    return next;
+  }
 
   function clearPreview(questionId: string) {
     setPreviews((prev) => {
@@ -74,15 +87,31 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
     });
   }
 
+  function setInFlight(
+    setter: Dispatch<SetStateAction<Set<string>>>,
+    questionId: string,
+    active: boolean,
+  ) {
+    setter((prev) => {
+      if (active ? prev.has(questionId) : !prev.has(questionId)) return prev;
+      const next = new Set(prev);
+      if (active) next.add(questionId);
+      else next.delete(questionId);
+      return next;
+    });
+  }
+
   async function requestPreview(questionId: string) {
+    if (previewingIds.has(questionId) || sendingIds.has(questionId)) return;
     const replyEn = (draftReplies[questionId] ?? "").trim();
     if (!replyEn) {
       setError("Type a short reply in English first.");
       return;
     }
+    const revision = revisionsRef.current[questionId] ?? 0;
 
     setError(null);
-    setPreviewingId(questionId);
+    setInFlight(setPreviewingIds, questionId, true);
     try {
       const response = await fetch(`/api/questions/${questionId}/reply`, {
         method: "POST",
@@ -95,6 +124,8 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
         replyBackTranslation?: string;
         error?: string;
       };
+      // Draft changed while the preview was pending: discard the stale translation.
+      if ((revisionsRef.current[questionId] ?? 0) !== revision) return;
       if (!response.ok || !data.replyTranslated) {
         setError(data.error ?? "Could not translate reply. Reply not sent.");
         return;
@@ -105,28 +136,35 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
           language: data.language ?? "en-IN",
           translated: data.replyTranslated ?? replyEn,
           backTranslation: data.replyBackTranslation ?? data.replyTranslated ?? replyEn,
+          revision,
         },
       }));
     } catch {
-      setError("Network error while translating reply.");
+      if ((revisionsRef.current[questionId] ?? 0) === revision) {
+        setError("Network error while translating reply.");
+      }
     } finally {
-      setPreviewingId(null);
+      setInFlight(setPreviewingIds, questionId, false);
     }
   }
 
   async function sendReply(questionId: string) {
+    if (sendingRef.current.has(questionId)) return;
     const replyEn = (draftReplies[questionId] ?? "").trim();
     if (!replyEn) {
       setError("Type a short reply in English first.");
       return;
     }
-    if (!previews[questionId]) {
-      setError("Preview the translation and back-translation before sending.");
+    const revision = revisionsRef.current[questionId] ?? 0;
+    const preview = previews[questionId];
+    if (!preview || preview.revision !== revision) {
+      setError("Preview the translation and back-translation of the current reply before sending.");
       return;
     }
 
     setError(null);
-    setSendingId(questionId);
+    sendingRef.current.add(questionId);
+    setInFlight(setSendingIds, questionId, true);
     try {
       const response = await fetch(`/api/questions/${questionId}/reply`, {
         method: "POST",
@@ -150,13 +188,15 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
         backTranslation: data.replyBackTranslation ?? "",
         audioWarning: data.audioWarning ?? null,
       });
+      bumpRevision(questionId);
       setDraftReplies((prev) => ({ ...prev, [questionId]: "" }));
       clearPreview(questionId);
       router.refresh();
     } catch {
       setError("Network error while sending reply.");
     } finally {
-      setSendingId(null);
+      sendingRef.current.delete(questionId);
+      setInFlight(setSendingIds, questionId, false);
     }
   }
 
@@ -313,11 +353,11 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                       <div className="flex flex-col gap-2 sm:flex-row">
                         <Button
                           type="button"
-                          disabled={sendingId === q.id}
+                          disabled={sendingIds.has(q.id)}
                           onClick={() => void sendReply(q.id)}
                           className="h-[48px] gap-2 rounded-[10px] bg-[#047857] px-5 text-sm font-semibold text-white hover:bg-[#036A4C]"
                         >
-                          {sendingId === q.id ? (
+                          {sendingIds.has(q.id) ? (
                             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                           ) : (
                             <Send className="h-4 w-4" aria-hidden="true" />
@@ -327,7 +367,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={sendingId === q.id}
+                          disabled={sendingIds.has(q.id)}
                           onClick={() => {
                             setError(null);
                             clearPreview(q.id);
@@ -346,6 +386,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                         value={draftReplies[q.id] ?? ""}
                         onChange={(e) => {
                           const value = e.target.value;
+                          bumpRevision(q.id);
                           setDraftReplies((prev) => ({ ...prev, [q.id]: value }));
                           clearPreview(q.id);
                         }}
@@ -354,11 +395,11 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                       />
                       <Button
                         type="button"
-                        disabled={previewingId === q.id || sendingId === q.id}
+                        disabled={previewingIds.has(q.id) || sendingIds.has(q.id)}
                         onClick={() => void requestPreview(q.id)}
                         className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-sm font-semibold text-white hover:bg-[#094A8C]"
                       >
-                        {previewingId === q.id ? (
+                        {previewingIds.has(q.id) ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                         ) : (
                           <Languages className="h-4 w-4" aria-hidden="true" />
