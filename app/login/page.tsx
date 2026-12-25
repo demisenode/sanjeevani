@@ -18,6 +18,8 @@ const DEMO_EMAILS = [
   { label: "Nurse", email: "nurse@sanjeevani.demo" },
 ] as const;
 
+const DEMO_PASSWORD = "SanjeevaniDemo!2026";
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -127,7 +129,7 @@ function LoginForm() {
       <div className="space-y-3 pt-2">
         <Separator className="bg-[#DCE5E4]" />
         <p className="text-sm font-semibold text-[#102A2E]">
-          Trying the demo? Fill a role email
+          Trying the demo? Tap a role to fill email &amp; password
         </p>
         <div className="grid grid-cols-3 gap-2.5">
           {DEMO_EMAILS.map((role) => (
@@ -136,12 +138,22 @@ function LoginForm() {
               type="button"
               variant="outline"
               className="h-12 rounded-xl font-semibold"
-              onClick={() => setEmail(role.email)}
+              onClick={() => {
+                setEmail(role.email);
+                setPassword(DEMO_PASSWORD);
+              }}
             >
               {role.label}
             </Button>
           ))}
         </div>
+        <p className="text-xs text-[#475569]">
+          Demo password:{" "}
+          <code className="rounded bg-[#EEF2F6] px-1.5 py-0.5 font-semibold text-[#0F172A]">
+            {DEMO_PASSWORD}
+          </code>{" "}
+          (invented prototype accounts only)
+        </p>
       </div>
     </div>
   );
