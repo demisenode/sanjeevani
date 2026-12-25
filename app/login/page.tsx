@@ -85,7 +85,7 @@ function LoginForm() {
             type="email"
             autoComplete="email"
             required
-            className="h-13 rounded-xl border-[#DCE5E4] text-base focus-visible:ring-[#0F6E6E]"
+            className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
             placeholder="doctor@sanjeevani.demo"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -102,7 +102,7 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            className="h-13 rounded-xl border-[#DCE5E4] text-base focus-visible:ring-[#0F6E6E]"
+            className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -135,7 +135,7 @@ function LoginForm() {
               key={role.label}
               type="button"
               variant="outline"
-              className="h-12 rounded-xl border-[#0F6E6E] font-semibold text-[#0F6E6E] hover:bg-[#E6F2F2]"
+              className="h-12 rounded-xl font-semibold"
               onClick={() => setEmail(role.email)}
             >
               {role.label}
@@ -150,7 +150,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="grid min-h-[100dvh] grid-cols-1 bg-white lg:grid-cols-2">
-      <aside className="flex flex-col justify-center bg-[#0F6E6E] px-8 py-12 text-white sm:px-14 lg:px-16">
+      <aside className="flex flex-col justify-center border-b-4 border-[#F59E0B] bg-[#0F3D6E] px-8 py-12 text-white sm:px-14 lg:border-r-4 lg:border-b-0 lg:px-16">
         <div className="max-w-md space-y-5">
           <div className="flex items-center gap-4">
             <SanjeevaniLogo variant="white" className="h-12 w-12" />

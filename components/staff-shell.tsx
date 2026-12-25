@@ -2,7 +2,6 @@ import { APP_NAME, ROLE_LABELS, type UserRole } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 import { PrototypeBanner } from "@/components/prototype-banner";
 import { SanjeevaniLogo } from "@/components/sanjeevani-logo";
-import { Separator } from "@/components/ui/separator";
 import { SignOutButton } from "@/components/sign-out-button";
 
 interface StaffShellProps {
@@ -13,21 +12,20 @@ interface StaffShellProps {
 
 export function StaffShell({ role, fullName, children }: StaffShellProps) {
   return (
-    <div className="min-h-screen bg-[#F7F9F8] text-[#102A2E]">
+    <div className="min-h-screen bg-[#EEF2F6] text-[#0F172A]">
       <PrototypeBanner />
-      <header className="border-b border-[#DCE5E4] bg-white">
+      <header className="border-b-[3px] border-[#F59E0B] bg-[#0F3D6E] text-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <SanjeevaniLogo variant="teal" className="h-7 w-7" />
+            <SanjeevaniLogo variant="white" className="h-8 w-8" />
             <span className="text-xl font-bold tracking-tight leading-none">{APP_NAME}</span>
-            <Separator orientation="vertical" className="hidden h-5 bg-[#DCE5E4] sm:block" />
-            <span className="hidden text-sm text-[#4A6467] sm:inline">{fullName}</span>
+            <span className="hidden text-sm text-white/75 sm:inline">{fullName}</span>
           </div>
           <div className="flex items-center gap-3">
-            <Badge variant="neutral" className="px-3 py-1.5">
-              {ROLE_LABELS[role]}
-            </Badge>
-            <SignOutButton />
+            <Badge className="bg-white/15 px-3 py-1.5 text-white">{ROLE_LABELS[role]}</Badge>
+            <div className="[&_button]:border-white/30 [&_button]:bg-white/10 [&_button]:text-white [&_button]:hover:bg-white/20">
+              <SignOutButton />
+            </div>
           </div>
         </div>
       </header>

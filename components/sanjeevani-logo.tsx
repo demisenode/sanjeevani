@@ -3,19 +3,19 @@ import { cn } from "@/lib/utils";
 interface SanjeevaniLogoProps {
   className?: string;
   tileClassName?: string;
-  variant?: "teal" | "white" | "tile";
+  variant?: "navy" | "white" | "tile";
 }
 
 /** Option A ("Interlock S") brand mark for Sanjeevani. */
 export function SanjeevaniLogo({
   className,
   tileClassName,
-  variant = "teal",
+  variant = "navy",
 }: SanjeevaniLogoProps) {
   const svg = (
     <svg
       viewBox="0 0 256 256"
-      fill={variant === "teal" ? "#0F6E6E" : "#FFFFFF"}
+      fill={variant === "navy" ? "#0F3D6E" : "#FFFFFF"}
       className={cn("shrink-0", variant === "tile" ? "h-6 w-6" : "h-8 w-8", className)}
       aria-hidden="true"
     >
@@ -28,7 +28,7 @@ export function SanjeevaniLogo({
     return (
       <div
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F6E6E]",
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F3D6E]",
           tileClassName,
         )}
       >

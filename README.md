@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/icon-192.png" alt="Sanjeevani logo" width="88" height="88" />
+
 # Sanjeevani
 
 **Multilingual hospital bedside medication safety for Indian wards.**

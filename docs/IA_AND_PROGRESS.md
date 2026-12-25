@@ -5,7 +5,6 @@ Last updated: Dec 25, 2026 (Sarvam Year-End Hackathon; submissions close 12 AM I
 ## Rename note
 - App display name and `package.json` name updated from `SyncCare` to **Sanjeevani**.
 - Repo directory (`SyncCare`) and Supabase project name (`sync-care`, ref `cdrsytsulelyyolnmbat`, region `ap-south-1`) remain unchanged to avoid breaking paths or linked config.
-- Reference blueprint file `SyncCare winning blueprint and system workflow.md` kept under its original filename.
 
 ## Information architecture (routes & access)
 | Route | Access | Purpose | Current state (Day 1) |

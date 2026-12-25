@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f7f9f8;
+  --canvas: #eef2f6;
   --surface: #ffffff;
-  --ink: #102a2e;
-  --muted: #4a6467;
-  --primary: #0f6e6e;
-  --primary-hover: #0b5656;
-  --primary-soft: #e6f2f2;
-  --border: #dce5e4;
+  --ink: #0f172a;
+  --muted: #475569;
+  --brand: #0f3d6e;
+  --primary: #0b5cad;
+  --primary-hover: #084785;
+  --primary-soft: #e8f1fa;
+  --accent-warm: #f59e0b;
+  --border: #cbd5e1;
 }
 
 @theme inline {
@@ -16,6 +18,7 @@
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-brand: var(--brand);
   --color-primary: var(--primary);
   --color-border: var(--border);
   --font-sans: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, sans-serif;
@@ -27,7 +30,6 @@ body {
   font-family: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
 }
 
-/* Smooth reduced-motion default for clinical calm */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
