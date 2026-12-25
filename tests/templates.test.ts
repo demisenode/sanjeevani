@@ -116,27 +116,53 @@ const expectedLabels = {
   },
 } as const;
 
-test("en-IN template renders confirmed DB fields verbatim with international digits", () => {
+const morningWords = {
+  "bn-IN": "সকাল",
+  "gu-IN": "સવારે",
+  "hi-IN": "सुबह",
+  "kn-IN": "ಬೆಳಿಗ್ಗೆ",
+  "ml-IN": "രാവിലെ",
+  "mr-IN": "सकाळी",
+  "od-IN": "ସକାଳ",
+  "pa-IN": "ਸਵੇਰੇ",
+  "ta-IN": "காலை",
+  "te-IN": "ఉదయం",
+} as const;
+
+const nightWords = {
+  "bn-IN": "রাত",
+  "gu-IN": "રાત્રે",
+  "hi-IN": "रात",
+  "kn-IN": "ರಾತ್ರಿ",
+  "ml-IN": "രാത്രി",
+  "mr-IN": "रात्री",
+  "od-IN": "ରାତି",
+  "pa-IN": "ਰਾਤ",
+  "ta-IN": "இரவு",
+  "te-IN": "రాత్రి",
+} as const;
+
+test("en-IN template renders confirmed DB fields verbatim with day-period labels", () => {
   const [line] = renderDoseLines([sampleOrder], "en-IN");
   assert.equal(
     line,
-    "Give Paracetamol 500 mg by mouth after food at 08:00, 20:00 for 5 days.",
+    "Give Paracetamol 500 mg by mouth after food at 08:00 in the morning, 20:00 at night for 5 days.",
   );
 });
 
-test("hi-IN template preserves drug name, dose, times, and days verbatim", () => {
+test("hi-IN template preserves drug name, dose, times with day-period labels, and days verbatim", () => {
   const [line] = renderDoseLines([sampleOrder], "hi-IN");
   assert.ok(line.includes("Paracetamol"));
   assert.ok(line.includes("500 mg"));
-  assert.ok(line.includes("08:00, 20:00 बजे,"));
+  assert.ok(line.includes("सुबह 08:00 बजे, रात 20:00 बजे,"));
   assert.ok(line.includes("5 दिन तक"));
 });
 
-test("ta-IN template preserves drug name, dose, times, and days verbatim", () => {
+test("ta-IN template preserves drug name, dose, times with day-period labels, and days verbatim", () => {
   const [line] = renderDoseLines([sampleOrder], "ta-IN");
   assert.ok(line.includes("Paracetamol"));
   assert.ok(line.includes("500 mg"));
-  assert.ok(line.includes("08:00, 20:00 மணிக்கு,"));
+  assert.ok(line.includes("காலை 08:00 மணிக்கு, இரவு 20:00 மணிக்கு,"));
   assert.ok(line.includes("5 நாட்களுக்கு"));
 });
 
@@ -152,8 +178,8 @@ test("all 8 additional languages have fixed templates preserving confirmed field
     assert.ok(line.includes("Paracetamol"), `${language} should preserve drug name`);
     assert.ok(line.includes("500 mg"), `${language} should preserve dose`);
     assert.ok(
-      line.includes(`08:00, 20:00 ${clockWords[language]},`),
-      `${language} should preserve times with clock word and ASCII digits`,
+      line.includes(`${morningWords[language]} 08:00 ${clockWords[language]}, ${nightWords[language]} 20:00 ${clockWords[language]},`),
+      `${language} should preserve times with day-period labels, clock word, and ASCII digits`,
     );
     assert.ok(
       line.includes(` 5 ${pluralDurationWords[language]}`),
@@ -161,6 +187,28 @@ test("all 8 additional languages have fixed templates preserving confirmed field
     );
     assert.ok(!line.includes("Give "), `${language} should not fall back to English`);
   }
+});
+
+test("day-period buckets cover morning, afternoon, evening, and night", () => {
+  const [enLine] = renderDoseLines(
+    [{ ...sampleOrder, times: ["02:00", "08:00", "14:00", "18:00", "20:00"] }],
+    "en-IN",
+  );
+  assert.ok(enLine.includes("02:00 at night"));
+  assert.ok(enLine.includes("08:00 in the morning"));
+  assert.ok(enLine.includes("14:00 in the afternoon"));
+  assert.ok(enLine.includes("18:00 in the evening"));
+  assert.ok(enLine.includes("20:00 at night"));
+
+  const [hiLine] = renderDoseLines(
+    [{ ...sampleOrder, times: ["02:00", "08:00", "14:00", "18:00", "20:00"] }],
+    "hi-IN",
+  );
+  assert.ok(hiLine.includes("रात 02:00 बजे"));
+  assert.ok(hiLine.includes("सुबह 08:00 बजे"));
+  assert.ok(hiLine.includes("दोपहर 14:00 बजे"));
+  assert.ok(hiLine.includes("शाम 18:00 बजे"));
+  assert.ok(hiLine.includes("रात 20:00 बजे"));
 });
 
 test("every supported language has a fixed template and no unreviewed fallback is needed", () => {
@@ -183,7 +231,8 @@ test("route and food labels render for every language", () => {
         );
         assert.ok(line.includes("Paracetamol"));
         assert.ok(line.includes("500 mg"));
-        assert.ok(line.includes("08:00, 20:00"));
+        assert.ok(line.includes("08:00"));
+        assert.ok(line.includes("20:00"));
         const labels = expectedLabels[language];
         const routeLabel = labels.routes[routeIndex];
         const foodLabel = labels.foods[foodIndex];
