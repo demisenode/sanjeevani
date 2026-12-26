@@ -6,7 +6,7 @@ import { APP_NAME, PROTOTYPE_NOTICE } from "@/lib/constants";
 export default function LoginPage() {
   return (
     <div className="grid min-h-[100dvh] grid-cols-1 bg-white lg:grid-cols-2">
-      <aside className="flex flex-col justify-center border-b-4 border-[#F59E0B] bg-[#0F3D6E] px-8 py-12 text-white sm:px-14 lg:border-r-4 lg:border-b-0 lg:px-16">
+      <aside className="flex flex-col justify-center border-b-4 border-accent-warm bg-brand px-8 py-12 text-white sm:px-14 lg:border-r-4 lg:border-b-0 lg:px-16">
         <div className="max-w-md space-y-5">
           <div className="flex items-center gap-4">
             <SanjeevaniLogo variant="white" className="h-12 w-12" />
@@ -26,7 +26,7 @@ export default function LoginPage() {
 
       <main className="flex items-center justify-center p-6 sm:p-12">
         <Suspense
-          fallback={<p className="text-sm text-[#475569]">Loading sign in...</p>}
+          fallback={<p className="text-sm text-muted-foreground">Loading sign in...</p>}
         >
           <LoginForm />
         </Suspense>

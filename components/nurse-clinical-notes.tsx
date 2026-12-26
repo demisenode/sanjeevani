@@ -121,12 +121,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   }
 
   return (
-    <Card className="border-[#CBD5E1]">
+    <Card className="border-border">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-[#0B5CAD]" aria-hidden="true" />
+              <Activity className="h-5 w-5 text-primary" aria-hidden="true" />
               Vitals &amp; handoff note — Bed {patient.bed_number}
             </CardTitle>
             <CardDescription className="mt-1">
@@ -238,15 +238,15 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               rows={3}
               maxLength={2000}
               placeholder="e.g. Ate breakfast, no vomiting, mild fever since morning. Next shift: monitor temperature."
-              className="min-h-[88px] rounded-[10px] border-[#CBD5E1] bg-white text-base"
+              className="min-h-[88px] rounded-[10px] border-border bg-white text-base"
               aria-invalid={Boolean(errors.noteText)}
               {...register("noteText", { setValueAs: parseOptionalText })}
             />
           </div>
 
           {firstError ? (
-            <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-              <AlertDescription className="font-medium text-[#991B1B]">{firstError}</AlertDescription>
+            <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+              <AlertDescription className="font-medium text-danger-ink">{firstError}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -254,22 +254,22 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
             type="submit"
             size="lg"
             disabled={isSubmitting}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
+            className="h-[52px] gap-2"
           >
             <Save className="h-5 w-5" aria-hidden="true" />
             {isSubmitting ? "Saving..." : "Save vitals & handoff note"}
           </Button>
         </form>
 
-        <div className="space-y-2.5 border-t border-[#CBD5E1] pt-4">
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
-            <ClipboardList className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+        <div className="space-y-2.5 border-t border-border pt-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+            <ClipboardList className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Recent notes for Bed {patient.bed_number}
           </h3>
           {notes === null ? (
             <div className="space-y-2">
-              <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-                <AlertDescription className="font-medium text-[#991B1B]">
+              <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+                <AlertDescription className="font-medium text-danger-ink">
                   Could not load recent notes for this bed.
                 </AlertDescription>
               </Alert>
@@ -284,7 +284,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               </Button>
             </div>
           ) : notes.length === 0 ? (
-            <p className="text-base text-[#475569]">
+            <p className="text-base text-muted-foreground">
               No vitals or handoff notes recorded yet for this bed.
             </p>
           ) : (
@@ -302,13 +302,13 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                 return (
                   <li
                     key={note.id}
-                    className="space-y-2 rounded-xl border border-[#CBD5E1] bg-white p-4"
+                    className="space-y-2 rounded-[14px] border border-border bg-white p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#0F172A]">
+                      <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere] text-ink">
                         {note.author_name}
                       </span>
-                      <span className="text-xs text-[#475569]">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {formatDateTimeIST(note.created_at)} IST
                       </span>
                     </div>
@@ -322,7 +322,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                       </div>
                     ) : null}
                     {note.note_text ? (
-                      <p className="whitespace-pre-line text-base text-[#0F172A]">
+                      <p className="text-base whitespace-pre-line [overflow-wrap:anywhere] text-ink">
                         {note.note_text}
                       </p>
                     ) : null}

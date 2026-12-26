@@ -20,10 +20,10 @@ export default async function FamilyBedsidePage({
   if (!linkResult.ok) {
     const isInvalid = linkResult.status === 404;
     return (
-      <div className="flex min-h-screen flex-col bg-[#EEF2F6]">
+      <div className="flex min-h-dvh flex-col bg-canvas">
         <PrototypeBanner />
         <main className="mx-auto flex w-full max-w-md flex-1 items-center p-4">
-          <Card className="w-full border-[#CBD5E1]">
+          <Card className="w-full border-border">
             <CardHeader>
               <CardTitle>{APP_NAME} Bedside Guide</CardTitle>
               <CardDescription>
@@ -33,7 +33,7 @@ export default async function FamilyBedsidePage({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-base text-[#475569]">
+              <p className="text-base text-muted-foreground">
                 {isInvalid
                   ? "Please scan the latest QR code at the bedside or ask the ward nurse."
                   : "Please ask the ward nurse for an updated QR code."}
@@ -48,7 +48,7 @@ export default async function FamilyBedsidePage({
   const guides = await loadFamilyGuides(linkResult.link.patient_id);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#EEF2F6]">
+    <div className="flex min-h-dvh flex-col bg-canvas">
       <PrototypeBanner />
       <FamilyBedsideView
         token={token}

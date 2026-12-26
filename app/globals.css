@@ -9,8 +9,35 @@
   --primary: #0b5cad;
   --primary-hover: #084785;
   --primary-soft: #e8f1fa;
+  --primary-soft-hover: #d4e6f7;
   --accent-warm: #f59e0b;
   --border: #cbd5e1;
+
+  /* Status tokens — DESIGN.md §1 (colour + icon + text always) */
+  --warn-bg: #fef3c7;
+  --warn-surface: #fffbeb;
+  --warn-border: #fde68a;
+  --warn-ink: #92400e;
+  --warn-solid: #f59e0b;
+  --info-bg: #e0f2fe;
+  --info-ink: #0369a1;
+  --info-solid: #0284c7;
+  --success-bg: #d1fae5;
+  --success-surface: #dcfce7;
+  --success-border: #bbf7d0;
+  --success-ink: #065f46;
+  --success-solid: #047857;
+  --success-hover: #036a4c;
+  --danger-bg: #fee2e2;
+  --danger-border: #fecaca;
+  --danger-ink: #991b1b;
+  --danger-solid: #b91c1c;
+
+  /* Motion tokens — DESIGN.md §4.2 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 160ms;
 
   /* Semantic shadcn/ui tokens aligned to DESIGN.md navy/blue palette */
   --background: var(--canvas);
@@ -26,7 +53,7 @@
   --muted-foreground: var(--muted);
   --accent: var(--primary-soft);
   --accent-foreground: var(--brand);
-  --destructive: #b91c1c;
+  --destructive: var(--danger-solid);
   --destructive-foreground: #ffffff;
   --input: var(--border);
   --ring: var(--primary);
@@ -37,14 +64,37 @@
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted-surface);
+  --color-muted-surface: var(--muted-surface);
   --color-muted-foreground: var(--muted-foreground);
   --color-brand: var(--brand);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-hover: var(--primary-soft-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-warm: var(--accent-warm);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-surface: var(--warn-surface);
+  --color-warn-border: var(--warn-border);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-solid: var(--warn-solid);
+  --color-info-bg: var(--info-bg);
+  --color-info-ink: var(--info-ink);
+  --color-info-solid: var(--info-solid);
+  --color-success-bg: var(--success-bg);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
+  --color-success-ink: var(--success-ink);
+  --color-success-solid: var(--success-solid);
+  --color-success-hover: var(--success-hover);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-solid: var(--danger-solid);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-background: var(--background);
@@ -59,15 +109,231 @@
   --font-sans: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, sans-serif;
 }
 
-body {
-  background-color: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+  }
+
+  /* Mobile-native baseline: instant taps, no long-press selection on controls, 16px inputs (no iOS zoom) */
+  button,
+  a,
+  [role="button"],
+  label[for],
+  summary {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--brand);
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+@layer components {
+  /* Press feedback — DESIGN.md §4.3 */
+  .pressable {
+    transition:
+      transform var(--duration-press) var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      opacity 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .pressable:active {
+    transform: scale(0.97);
+  }
+
+  .pressable:disabled:active,
+  .pressable[aria-disabled="true"]:active {
+    transform: none;
+  }
+
+  /* Entry for conditionally rendered alerts / result panels — transition + @starting-style, no JS */
+  .enter-rise {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 220ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* Radix Select + AlertDialog enter/exit motion (overlay fades, dialog stays centered, select scales from trigger) */
+  .overlay-motion[data-state="open"] {
+    animation: overlay-in 180ms var(--ease-out);
+  }
+
+  .overlay-motion[data-state="closed"] {
+    animation: overlay-out 140ms var(--ease-out);
+  }
+
+  .dialog-motion[data-state="open"] {
+    animation: dialog-in 200ms var(--ease-out);
+  }
+
+  .dialog-motion[data-state="closed"] {
+    animation: dialog-out 140ms var(--ease-out);
+  }
+
+  .select-motion {
+    transform-origin: var(--radix-select-content-transform-origin);
+  }
+
+  .select-motion[data-state="open"] {
+    animation: select-in 150ms var(--ease-out);
+  }
+
+  .select-motion[data-state="closed"] {
+    animation: select-out 120ms var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pressable {
+      transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        color 160ms ease,
+        opacity 160ms ease;
+    }
+
+    .pressable:active,
+    .pressable[aria-pressed="true"]:active {
+      transform: none;
+    }
+
+    .enter-rise {
+      transform: none !important;
+      transition: opacity 220ms ease;
+    }
+
+    .overlay-motion[data-state="open"],
+    .dialog-motion[data-state="open"],
+    .select-motion[data-state="open"] {
+      animation-name: fade-in;
+    }
+
+    .overlay-motion[data-state="closed"],
+    .dialog-motion[data-state="closed"],
+    .select-motion[data-state="closed"] {
+      animation-name: fade-out;
+    }
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes select-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }

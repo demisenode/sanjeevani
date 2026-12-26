@@ -103,7 +103,7 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
   }
 
   return (
-    <Card className="border-[#CBD5E1]">
+    <Card className="border-border">
       <CardHeader>
         <CardTitle className="text-lg">Family QR link — Bed {bedNumber}</CardTitle>
         <CardDescription>
@@ -117,7 +117,7 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
             type="button"
             disabled={loading}
             onClick={() => void generateLink()}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-base font-semibold text-white hover:bg-[#084785]"
+            className="h-[52px] gap-2 px-5"
           >
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -133,19 +133,19 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
                 type="button"
                 variant="outline"
                 disabled={revoking}
-                className="h-[52px] gap-2 rounded-[10px] border-[#FECACA] px-5 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                className="h-[52px] gap-2 border-danger-border px-5 text-sm font-semibold text-danger-ink hover:bg-danger-bg"
               >
                 <ShieldOff className="h-4 w-4" aria-hidden="true" />
                 Revoke links
               </Button>
             </AlertDialog.Trigger>
             <AlertDialog.Portal>
-              <AlertDialog.Overlay className="fixed inset-0 z-50 bg-[#0F172A]/50" />
-              <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-xl focus:outline-none">
-                <AlertDialog.Title className="text-lg font-bold text-[#0F172A]">
+              <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/50" />
+              <AlertDialog.Content className="dialog-motion fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-white p-6 shadow-xl focus:outline-none">
+                <AlertDialog.Title className="text-lg font-bold text-ink">
                   Revoke active QR links for Bed {bedNumber}?
                 </AlertDialog.Title>
-                <AlertDialog.Description className="mt-2 text-sm text-[#475569]">
+                <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
                   Every printed or shared family QR link for Bed {bedNumber} will stop working
                   immediately. You can generate a new link afterward.
                 </AlertDialog.Description>
@@ -155,7 +155,7 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
                       type="button"
                       variant="outline"
                       disabled={revoking}
-                      className="min-h-12 border-[#CBD5E1] text-[#0F172A] hover:bg-[#E8F1FA]"
+                      className="min-h-12 border-border text-ink hover:bg-primary-soft"
                     >
                       Cancel
                     </Button>
@@ -181,31 +181,31 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
         </div>
 
         {error ? (
-          <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
+          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
 
         {message ? (
-          <Alert className="border-[#CBD5E1] bg-[#E8F1FA] text-[#0F172A]">
+          <Alert className="border-border bg-primary-soft text-ink">
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : null}
 
         {url ? (
-          <div className="flex flex-wrap items-center gap-6 rounded-[14px] border border-[#CBD5E1] bg-[#E8F1FA] p-4">
-            <div className="rounded-xl bg-white p-3 shadow-sm">
+          <div className="enter-rise flex flex-wrap items-center gap-6 rounded-[14px] border border-border bg-primary-soft p-4">
+            <div className="rounded-[14px] bg-white p-3 shadow-sm">
               <QRCodeSVG value={url} size={148} />
             </div>
             <div className="min-w-[220px] flex-1 space-y-2">
-              <p className="text-sm font-bold text-[#0F172A]">
+              <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">
                 Ready for Bed {bedNumber} family phone
               </p>
-              <p className="break-all rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#475569]">
+              <p className="break-all rounded-lg border border-border bg-white px-3 py-2 text-xs text-muted-foreground">
                 {url}
               </p>
               {expiresAt ? (
-                <p className="text-xs text-[#475569]">
+                <p className="text-xs text-muted-foreground">
                   Expires {formatDateTimeIST(expiresAt)} IST
                 </p>
               ) : null}
@@ -214,7 +214,7 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
                   type="button"
                   variant="outline"
                   onClick={() => void copyUrl()}
-                  className="min-h-12 gap-1.5 rounded-[10px] border-[#CBD5E1] bg-white text-sm text-[#0F172A] hover:bg-[#E8F1FA]"
+                  className="min-h-12 min-w-[118px] justify-center gap-1.5 border-border bg-white text-sm text-ink"
                 >
                   <Copy className="h-4 w-4" aria-hidden="true" />
                   {copied ? "Copied!" : "Copy link"}
@@ -222,7 +222,7 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
                 <Button
                   asChild
                   variant="outline"
-                  className="min-h-12 gap-1.5 rounded-[10px] border-[#CBD5E1] bg-white text-sm text-[#0F172A] hover:bg-[#E8F1FA]"
+                  className="min-h-12 gap-1.5 border-border bg-white text-sm text-ink"
                 >
                   <a href={url} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />

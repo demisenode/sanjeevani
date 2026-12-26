@@ -39,9 +39,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F3D6E",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0F3D6E" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F3D6E" },
+  ],
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -52,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="antialiased">
         {children}
-        <Toaster richColors closeButton position="top-center" />
+        <Toaster richColors closeButton position="top-center" theme="light" />
       </body>
     </html>
   );

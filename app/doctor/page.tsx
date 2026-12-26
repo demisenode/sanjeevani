@@ -90,7 +90,7 @@ export default async function DoctorPage({
         />
 
         {showSmokeCheck ? (
-          <Card className="border-[#DCE5E4]">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle className="text-lg">Hindi audio check (Day 1)</CardTitle>
               <CardDescription>
@@ -99,15 +99,15 @@ export default async function DoctorPage({
             </CardHeader>
             <CardContent>
               {smokeAudioUrl ? (
-                <div className="space-y-3 rounded-xl bg-[#E6F2F2] p-4">
+                <div className="space-y-3 rounded-[14px] bg-primary-soft p-4">
                   <audio controls preload="metadata" src={smokeAudioUrl} className="w-full" />
-                  <p className="text-xs text-[#4A6467]">
+                  <p className="text-xs text-muted-foreground">
                     Generated with Sarvam Bulbul TTS (hi-IN, pace 0.85) by{" "}
                     <code>scripts/smoke.ts</code>.
                   </p>
                 </div>
               ) : (
-                <p className="text-sm text-[#4A6467]">
+                <p className="text-sm text-muted-foreground">
                   No smoke audio uploaded yet. Run <code>npm run smoke</code> to generate and upload{" "}
                   <code>{DAY1_SMOKE_AUDIO_PATH}</code>.
                 </p>

@@ -340,7 +340,7 @@ export function DoctorWorkspace({
 
   if (patients.length === 0) {
     return (
-      <Alert className="border-[#CBD5E1] bg-[#E8F1FA]">
+      <Alert className="border-border bg-primary-soft">
         <AlertTitle>No admitted beds found</AlertTitle>
         <AlertDescription>
           Run <code>npm run seed</code> to add demo admitted patients.
@@ -355,8 +355,8 @@ export function DoctorWorkspace({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Doctor ward view</h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Doctor ward view</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Select a bed, enter medication order fields, and confirm before sending to dispensary.
           </p>
         </div>
@@ -381,7 +381,7 @@ export function DoctorWorkspace({
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className="space-y-2.5" aria-label="Admitted beds">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Admitted beds ({patients.length})
           </p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
@@ -400,26 +400,30 @@ export function DoctorWorkspace({
                   aria-pressed={isSelected}
                   onClick={() => selectPatient(patient.id)}
                   className={cn(
-                    "min-h-[84px] w-full rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]",
+                    "pressable min-h-[84px] w-full rounded-[14px] border p-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
                     isSelected
-                      ? "border-[#0B5CAD] bg-[#E8F1FA]"
-                      : "border-[#CBD5E1] bg-white hover:bg-[#E8F1FA]/50",
+                      ? "border-primary bg-primary-soft"
+                      : "border-border bg-white hover:bg-primary-soft/50",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-lg font-bold text-[#0F172A]">
+                    <span className="min-w-0 text-lg font-bold [overflow-wrap:anywhere] text-ink">
                       Bed {patient.bed_number}
                     </span>
-                    <Badge variant="neutral">{activeCount} active</Badge>
+                    <Badge variant="neutral" className="shrink-0 tabular-nums">
+                      {activeCount} active
+                    </Badge>
                   </div>
-                  <p className="mt-0.5 text-sm font-medium text-[#0F172A]">{patient.full_name}</p>
+                  <p className="mt-0.5 text-sm font-medium [overflow-wrap:anywhere] text-ink">
+                    {patient.full_name}
+                  </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-[#475569]">
+                    <span className="text-xs text-muted-foreground">
                       {LANGUAGE_LABELS[patient.language as SupportedLanguage] ?? patient.language}
                     </span>
                     {hasAllergy ? (
-                      <Badge variant="overdue" className="gap-1 px-2 py-0.5">
-                        <AlertOctagon className="h-3 w-3" aria-hidden="true" />
+                      <Badge variant="overdue" className="shrink-0 gap-1 px-2 py-0.5">
+                        <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
                         {patient.allergies.join(", ")}
                       </Badge>
                     ) : null}
@@ -433,12 +437,12 @@ export function DoctorWorkspace({
         {selectedPatient ? (
           <div className="space-y-6">
             {selectedStaleLanguages.length > 0 ? (
-              <Alert className="border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]">
-                <AlertTriangle className="h-5 w-5 text-[#92400E]" aria-hidden="true" />
-                <AlertTitle className="font-bold text-[#92400E]">
+              <Alert className="border-accent-warm bg-warn-bg text-warn-ink">
+                <AlertTriangle className="h-5 w-5 text-warn-ink" aria-hidden="true" />
+                <AlertTitle className="font-bold text-warn-ink">
                   Previous bedside guide marked stale — rebuild &amp; re-approve
                 </AlertTitle>
-                <AlertDescription className="mt-1 space-y-1 text-sm text-[#92400E]">
+                <AlertDescription className="mt-1 space-y-1 text-sm text-warn-ink">
                   <p>
                     Orders for Bed {selectedPatient.bed_number} changed after approval (
                     {selectedStaleLanguages
@@ -451,27 +455,27 @@ export function DoctorWorkspace({
               </Alert>
             ) : null}
 
-            <Card className="border-[#CBD5E1]">
+            <Card className="border-border">
               <CardHeader className="pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-xl">
-                      Bed {selectedPatient.bed_number} — {selectedPatient.full_name}
+                  <div className="min-w-0">
+                    <CardTitle className="text-xl [overflow-wrap:anywhere]">
+                      Bed {selectedPatient.bed_number} - {selectedPatient.full_name}
                     </CardTitle>
-                    <CardDescription className="mt-1">
+                    <CardDescription className="mt-1 [overflow-wrap:anywhere]">
                       Age {selectedPatient.age} · {selectedPatient.uhid} · Preferred language:{" "}
                       {LANGUAGE_LABELS[selectedPatient.language as SupportedLanguage] ??
                         selectedPatient.language}
                     </CardDescription>
                   </div>
                   {(selectedPatient.allergies?.length ?? 0) > 0 ? (
-                    <Badge variant="overdue" className="gap-1.5 px-3 py-1.5 text-sm">
-                      <AlertOctagon className="h-4 w-4" aria-hidden="true" />
+                    <Badge variant="overdue" className="max-w-full shrink-0 gap-1.5 px-3 py-1.5 text-sm">
+                      <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Allergy: {selectedPatient.allergies.join(", ")}
                     </Badge>
                   ) : (
-                    <Badge variant="given" className="gap-1.5 px-3 py-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Badge variant="given" className="shrink-0 gap-1.5 px-3 py-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       No recorded allergy
                     </Badge>
                   )}
@@ -485,12 +489,12 @@ export function DoctorWorkspace({
                 />
 
                 {draftNotice ? (
-                  <Alert className="border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]">
-                    <AlertTriangle className="h-5 w-5 text-[#92400E]" aria-hidden="true" />
-                    <AlertTitle className="font-bold text-[#92400E]">
+                  <Alert className="border-accent-warm bg-warn-bg text-warn-ink">
+                    <AlertTriangle className="h-5 w-5 text-warn-ink" aria-hidden="true" />
+                    <AlertTitle className="font-bold text-warn-ink">
                       Draft — confirm before saving
                     </AlertTitle>
-                    <AlertDescription className="mt-1 space-y-1 text-sm text-[#92400E]">
+                    <AlertDescription className="mt-1 space-y-1 text-sm text-warn-ink">
                       <p>
                         Review every extracted field below before clicking{" "}
                         <strong>Confirm &amp; save order</strong>.
@@ -521,7 +525,7 @@ export function DoctorWorkspace({
                       </Label>
                       <Input
                         id="drugName"
-                        className="h-12 border-[#CBD5E1] text-base"
+                        className="h-12 border-border text-base"
                         placeholder="e.g. Paracetamol"
                         {...drugNameField}
                         onChange={(e) => {
@@ -531,7 +535,7 @@ export function DoctorWorkspace({
                         }}
                       />
                       {form.formState.errors.drugName ? (
-                        <p className="text-xs font-medium text-[#991B1B]">
+                        <p className="text-xs font-medium text-danger-ink">
                           {form.formState.errors.drugName.message}
                         </p>
                       ) : null}
@@ -542,12 +546,12 @@ export function DoctorWorkspace({
                       </Label>
                       <Input
                         id="dose"
-                        className="h-12 border-[#CBD5E1] text-base"
+                        className="h-12 border-border text-base"
                         placeholder="e.g. 500 mg"
                         {...form.register("dose")}
                       />
                       {form.formState.errors.dose ? (
-                        <p className="text-xs font-medium text-[#991B1B]">
+                        <p className="text-xs font-medium text-danger-ink">
                           {form.formState.errors.dose.message}
                         </p>
                       ) : null}
@@ -566,27 +570,27 @@ export function DoctorWorkspace({
                           <Select.Root value={field.value} onValueChange={field.onChange}>
                             <Select.Trigger
                               id="route"
-                              className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+                              className="pressable flex min-h-12 w-full items-center justify-between gap-2 rounded-[10px] border border-border bg-white px-3 text-left text-base text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
                             >
                               <Select.Value />
                               <Select.Icon>
-                                <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                                <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                               </Select.Icon>
                             </Select.Trigger>
                             <Select.Portal>
                               <Select.Content
                                 position="popper"
                                 sideOffset={4}
-                                className="z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-[#CBD5E1] bg-white shadow-lg"
+                                className="select-motion z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-border bg-white shadow-lg"
                               >
                                 <Select.Viewport className="p-1">
                                   {ROUTE_OPTIONS.map((item) => (
                                     <Select.Item
                                       key={item}
                                       value={item}
-                                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-md py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                                      className="relative flex min-h-11 cursor-pointer items-center rounded-[8px] py-2 pr-3 pl-9 text-base text-ink outline-none select-none data-[highlighted]:bg-primary-soft"
                                     >
-                                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-primary">
                                         <Check className="h-4 w-4" aria-hidden="true" />
                                       </Select.ItemIndicator>
                                       <Select.ItemText>{item}</Select.ItemText>
@@ -613,27 +617,27 @@ export function DoctorWorkspace({
                           >
                             <Select.Trigger
                               id="food"
-                              className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+                              className="pressable flex min-h-12 w-full items-center justify-between gap-2 rounded-[10px] border border-border bg-white px-3 text-left text-base text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
                             >
                               <Select.Value />
                               <Select.Icon>
-                                <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                                <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                               </Select.Icon>
                             </Select.Trigger>
                             <Select.Portal>
                               <Select.Content
                                 position="popper"
                                 sideOffset={4}
-                                className="z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-[#CBD5E1] bg-white shadow-lg"
+                                className="select-motion z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-border bg-white shadow-lg"
                               >
                                 <Select.Viewport className="p-1">
                                   {FOOD_OPTIONS.map((item) => (
                                     <Select.Item
                                       key={item}
                                       value={item}
-                                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-md py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                                      className="relative flex min-h-11 cursor-pointer items-center rounded-[8px] py-2 pr-3 pl-9 text-base text-ink outline-none select-none data-[highlighted]:bg-primary-soft"
                                     >
-                                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-primary">
                                         <Check className="h-4 w-4" aria-hidden="true" />
                                       </Select.ItemIndicator>
                                       <Select.ItemText>
@@ -661,11 +665,11 @@ export function DoctorWorkspace({
                         type="number"
                         min={1}
                         max={90}
-                        className="h-12 border-[#CBD5E1] text-base"
+                        className="h-12 border-border text-base"
                         {...form.register("days")}
                       />
                       {form.formState.errors.days ? (
-                        <p className="text-xs font-medium text-[#991B1B]">
+                        <p className="text-xs font-medium text-danger-ink">
                           {form.formState.errors.days.message}
                         </p>
                       ) : null}
@@ -685,7 +689,7 @@ export function DoctorWorkspace({
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="min-h-10 rounded-lg border-[#CBD5E1] text-xs font-semibold text-[#0F172A] hover:bg-[#E8F1FA]"
+                              className="min-h-11 border-border text-xs font-semibold text-ink"
                               onClick={() => applyPreset(preset)}
                             >
                               {preset}
@@ -696,24 +700,24 @@ export function DoctorWorkspace({
                     </div>
                     <Input
                       id="times"
-                      className="h-12 border-[#CBD5E1] text-base"
+                      className="h-12 border-border text-base"
                       placeholder="08:00, 20:00"
                       {...form.register("timesText")}
                     />
                     {form.formState.errors.timesText ? (
-                      <p className="text-xs font-medium text-[#991B1B]">
+                      <p className="text-xs font-medium text-danger-ink">
                         {form.formState.errors.timesText.message}
                       </p>
                     ) : null}
                   </div>
 
                   {visibleWarnings.length > 0 ? (
-                    <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-                      <AlertTriangle className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
-                      <AlertTitle className="font-bold text-[#991B1B]">
+                    <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+                      <AlertTriangle className="h-5 w-5 text-danger-ink" aria-hidden="true" />
+                      <AlertTitle className="font-bold text-danger-ink">
                         Blocking warning — simple name match (not an interaction checker)
                       </AlertTitle>
-                      <AlertDescription className="mt-2 space-y-2 text-[#991B1B]">
+                      <AlertDescription className="mt-2 space-y-2 text-danger-ink">
                         <ul className="list-disc space-y-1 pl-5 text-sm">
                           {visibleWarnings.map((warning) => (
                             <li key={`${warning.kind}-${warning.label}`}>
@@ -721,7 +725,7 @@ export function DoctorWorkspace({
                             </li>
                           ))}
                         </ul>
-                        <label className="mt-3 flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border border-[#FECACA] bg-white px-3 py-2 text-sm font-semibold text-[#0F172A]">
+                        <label className="mt-3 flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[10px] border border-danger-border bg-white px-3 py-2 text-sm font-semibold text-ink">
                           <Checkbox
                             checked={acknowledged}
                             onCheckedChange={(checked) => setAcknowledged(checked === true)}
@@ -735,17 +739,17 @@ export function DoctorWorkspace({
                   ) : null}
 
                   {error ? (
-                    <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-                      <AlertDescription className="font-medium text-[#991B1B]">
+                    <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+                      <AlertDescription className="font-medium text-danger-ink">
                         {error}
                       </AlertDescription>
                     </Alert>
                   ) : null}
 
                   {success ? (
-                    <Alert className="border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]">
-                      <CheckCircle2 className="h-4 w-4 text-[#166534]" aria-hidden="true" />
-                      <AlertDescription className="font-medium text-[#166534]">
+                    <Alert className="border-success-border bg-success-surface text-success-ink">
+                      <CheckCircle2 className="h-4 w-4 text-success-ink" aria-hidden="true" />
+                      <AlertDescription className="font-medium text-success-ink">
                         {success}
                       </AlertDescription>
                     </Alert>
@@ -754,7 +758,7 @@ export function DoctorWorkspace({
                   <Button
                     type="submit"
                     size="lg"
-                    className="h-12 w-full rounded-xl bg-[#0B5CAD] text-base font-semibold text-white hover:bg-[#084785] sm:w-auto sm:px-8"
+                    className="h-12 w-full sm:w-auto sm:px-8"
                     disabled={form.formState.isSubmitting}
                   >
                     {form.formState.isSubmitting
@@ -767,7 +771,7 @@ export function DoctorWorkspace({
               </CardContent>
             </Card>
 
-            <Card className="border-[#CBD5E1]">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle className="text-lg">
                   Orders for Bed {selectedPatient.bed_number}
@@ -778,7 +782,7 @@ export function DoctorWorkspace({
               </CardHeader>
               <CardContent>
                 {patientOrders.length === 0 ? (
-                  <p className="text-sm text-[#475569]">
+                  <p className="text-sm text-muted-foreground">
                     No medication orders yet for this bed.
                   </p>
                 ) : (
@@ -790,11 +794,11 @@ export function DoctorWorkspace({
                       return (
                         <li
                           key={order.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white p-4"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-white p-4"
                         >
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-base font-bold text-[#0F172A]">
+                              <span className="text-base font-bold [overflow-wrap:anywhere] text-ink">
                                 {orderLabel}
                               </span>
                               {order.status === "prescribed" ? (
@@ -814,11 +818,11 @@ export function DoctorWorkspace({
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-sm text-[#475569]">
+                            <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
                               {order.route} · {order.times.join(", ")} · {formatFoodTiming(order.food)} ·{" "}
-                              {order.days} day(s)
+                              {order.days} {order.days === 1 ? "day" : "days"}
                             </p>
-                            <p className="text-xs text-[#475569]">
+                            <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
                               Created {formatDateTimeIST(order.created_at)} IST
                               {order.collected_by_name
                                 ? ` · Collected by ${order.collected_by_name}`
@@ -836,19 +840,19 @@ export function DoctorWorkspace({
                                 <Button
                                   type="button"
                                   variant="outline"
-                                  className="h-12 rounded-xl border-[#FECACA] px-4 font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                                  className="h-12 border-danger-border px-4 font-semibold text-danger-ink hover:bg-danger-bg"
                                   disabled={stoppingId === order.id}
                                 >
                                   {stoppingId === order.id ? "Stopping..." : "Stop order"}
                                 </Button>
                               </AlertDialog.Trigger>
                               <AlertDialog.Portal>
-                                <AlertDialog.Overlay className="fixed inset-0 z-50 bg-[#0F172A]/50" />
-                                <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-xl focus:outline-none">
-                                  <AlertDialog.Title className="text-lg font-bold text-[#0F172A]">
+                                <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/50" />
+                                <AlertDialog.Content className="dialog-motion fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-white p-6 shadow-xl focus:outline-none">
+                                  <AlertDialog.Title className="text-lg font-bold [overflow-wrap:anywhere] text-ink">
                                     Stop {orderLabel} for Bed {selectedPatient.bed_number}?
                                   </AlertDialog.Title>
-                                  <AlertDialog.Description className="mt-2 text-sm text-[#475569]">
+                                  <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
                                     Remaining due doses will be cancelled and any approved bedside
                                     guide for this bed will be marked stale until re-approved.
                                   </AlertDialog.Description>
@@ -858,7 +862,7 @@ export function DoctorWorkspace({
                                         type="button"
                                         variant="outline"
                                         disabled={stoppingId === order.id}
-                                        className="min-h-12 border-[#CBD5E1] text-[#0F172A] hover:bg-[#E8F1FA]"
+                                        className="min-h-12 border-border text-ink hover:bg-primary-soft"
                                       >
                                         Cancel
                                       </Button>

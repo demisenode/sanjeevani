@@ -153,44 +153,44 @@ function WardBedButton({
       aria-pressed={isSelected}
       onClick={onSelect}
       className={cn(
-        "flex min-h-[124px] flex-col justify-between rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]",
+        "pressable flex min-h-[124px] flex-col justify-between rounded-[14px] border p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
         isSelected
-          ? "border-[#0B5CAD] bg-[#E8F1FA]"
+          ? "border-primary bg-primary-soft"
           : overdueCount > 0
-            ? "border-[#FECACA] bg-[#FEE2E2]/40 hover:bg-[#FEE2E2]/60"
-            : "border-[#CBD5E1] bg-white hover:bg-[#F8FAFC]",
+            ? "border-danger-border bg-danger-bg/40 hover:bg-danger-bg/60"
+            : "border-border bg-white hover:bg-muted-surface",
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-2xl font-bold leading-none text-[#0F172A]">
+        <span className="text-2xl leading-none font-bold text-ink tabular-nums">
           {patient.bed_number}
         </span>
         {overdueCount > 0 ? (
-          <Badge variant="overdue" className="gap-1 px-2 py-0.5">
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+          <Badge variant="overdue" className="shrink-0 gap-1 px-2 py-0.5 tabular-nums">
+            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             {overdueCount} late
           </Badge>
         ) : dueCount > 0 ? (
-          <Badge variant="prescribed" className="gap-1 px-2 py-0.5">
-            <Clock className="h-3 w-3" aria-hidden="true" />
+          <Badge variant="prescribed" className="shrink-0 gap-1 px-2 py-0.5 tabular-nums">
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             {dueCount} due
           </Badge>
         ) : (
-          <Badge variant="given" className="gap-1 px-2 py-0.5">
-            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+          <Badge variant="given" className="shrink-0 gap-1 px-2 py-0.5">
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
             Clear
           </Badge>
         )}
       </div>
-      <div className="mt-2">
-        <p className="text-sm font-bold text-[#0F172A]">{patient.full_name}</p>
-        <p className="text-xs text-[#475569]">
+      <div className="mt-2 min-w-0">
+        <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">{patient.full_name}</p>
+        <p className="text-xs text-muted-foreground">
           {LANGUAGE_LABELS[patient.language as SupportedLanguage] ?? patient.language}
         </p>
       </div>
       {hasAllergy ? (
-        <Badge variant="overdue" className="mt-2 w-fit gap-1 px-2 py-0.5">
-          <AlertOctagon className="h-3 w-3" aria-hidden="true" />
+        <Badge variant="overdue" className="mt-2 w-fit max-w-full gap-1 px-2 py-0.5">
+          <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
           {patient.allergies.join(", ")}
         </Badge>
       ) : null}
@@ -230,14 +230,14 @@ function DueDoseItem({
   return (
     <li
       className={cn(
-        "space-y-3 rounded-xl border bg-white p-4",
-        overdue ? "border-[#FECACA]" : "border-[#CBD5E1]",
+        "space-y-3 rounded-[14px] border bg-white p-4",
+        overdue ? "border-danger-border" : "border-border",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-bold text-[#0F172A]">
+            <span className="text-base font-bold [overflow-wrap:anywhere] text-ink tabular-nums">
               {formatTimeIST(dose.due_at)} IST — {dose.drug_name} {dose.dose}
             </span>
             {overdue ? (
@@ -257,7 +257,7 @@ function DueDoseItem({
               </Badge>
             )}
           </div>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {formatDateTimeIST(dose.due_at)} IST · {dose.route} · {formatFoodTiming(dose.food)}
           </p>
         </div>
@@ -265,53 +265,54 @@ function DueDoseItem({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            className="h-12 rounded-xl bg-[#0B5CAD] px-4 font-semibold text-white hover:bg-[#084785]"
+            className="h-[52px] px-4"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={onMarkGiven}
           >
-            <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             {submitting ? "Saving..." : "Mark given"}
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-12 rounded-xl border-[#FDE68A] px-4 font-semibold text-[#92400E] hover:bg-[#FEF3C7]"
+            className="h-[52px] border-warn-border px-4 text-warn-ink hover:bg-warn-bg"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={() => onOpenReason("held")}
           >
-            <PauseCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <PauseCircle className="h-4 w-4" aria-hidden="true" />
             Held
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-12 rounded-xl border-[#FECACA] px-4 font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+            className="h-[52px] border-danger-border px-4 text-danger-ink hover:bg-danger-bg"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={() => onOpenReason("missed")}
           >
-            <Ban className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Ban className="h-4 w-4" aria-hidden="true" />
             Missed
           </Button>
         </div>
       </div>
 
       {reasonOpen ? (
-        <div className="flex flex-col gap-2 rounded-lg bg-[#E8F1FA]/50 p-3 sm:flex-row sm:items-end">
+        <div className="enter-rise flex flex-col gap-2 rounded-[10px] bg-primary-soft/50 p-3 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <Label htmlFor={`reason-${dose.id}`} className="text-xs font-semibold text-[#0F172A]">
+            <Label htmlFor={`reason-${dose.id}`} className="text-xs font-semibold text-ink">
               Reason required for marking {pendingStatus}
             </Label>
             <Input
               id={`reason-${dose.id}`}
               placeholder="e.g. Patient vomiting / fasting for scan"
-              className="h-12 border-[#CBD5E1] bg-white text-base"
+              className="h-12 border-border bg-white text-base"
               value={reasonDraft}
               onChange={(e) => onReasonChange(e.target.value)}
             />
           </div>
           <Button
             type="button"
-            className="h-12 rounded-xl bg-[#991B1B] px-5 font-semibold text-white hover:bg-[#7F1D1D]"
+            variant="destructive"
+            className="h-[52px] px-5"
             disabled={submitting}
             onClick={onConfirmReason}
           >
@@ -320,7 +321,7 @@ function DueDoseItem({
           <Button
             type="button"
             variant="outline"
-            className="h-12 rounded-xl border-[#CBD5E1]"
+            className="h-[52px] border-border"
             onClick={onCancelReason}
           >
             Cancel
@@ -441,7 +442,7 @@ export function NurseWorkspace({
 
   if (patients.length === 0) {
     return (
-      <Alert className="border-[#CBD5E1] bg-[#E8F1FA]">
+      <Alert className="border-border bg-primary-soft">
         <AlertTitle>No admitted beds found</AlertTitle>
         <AlertDescription>
           Run <code>npm run seed</code> to add demo beds.
@@ -454,8 +455,8 @@ export function NurseWorkspace({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Nurse station</h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Nurse station</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Confirm bed and patient name before recording each dispensed dose.
           </p>
         </div>
@@ -480,7 +481,7 @@ export function NurseWorkspace({
         </div>
       </div>
 
-      <section aria-label="Ward grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section aria-label="Ward grid" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
         {patients.map((patient) => (
           <WardBedButton
             key={patient.id}
@@ -494,31 +495,32 @@ export function NurseWorkspace({
 
       {selectedPatient && selectedPatientSummary ? (
         <>
-          <Card className="border-[#CBD5E1]">
+          <Card className="border-border">
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <CardTitle className="text-xl text-[#0F172A]">
-                    Bed {selectedPatient.bed_number} — {selectedPatient.full_name}
+                <div className="min-w-0">
+                  <CardTitle className="text-xl [overflow-wrap:anywhere] text-ink">
+                    Bed {selectedPatient.bed_number} - {selectedPatient.full_name}
                   </CardTitle>
-                  <CardDescription className="text-[#475569]">
+                  <CardDescription className="text-muted-foreground">
                     Overdue is computed for due doses more than 30 minutes past scheduled time (IST).
                   </CardDescription>
                 </div>
                 {selectedPatient.allergies.length > 0 ? (
-                  <Badge variant="overdue" className="gap-1.5 px-3 py-1.5 text-sm">
-                    <AlertOctagon className="h-4 w-4" aria-hidden="true" />
+                  <Badge variant="overdue" className="max-w-full shrink-0 gap-1.5 px-3 py-1.5 text-sm">
+                    <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Allergy: {selectedPatient.allergies.join(", ")}
                   </Badge>
                 ) : null}
               </div>
 
-              <label className="mt-4 flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border border-[#0B5CAD]/40 bg-[#E8F1FA] px-4 py-3 text-sm font-semibold text-[#0F172A]">
+              <label className="mt-4 flex min-h-[52px] cursor-pointer items-start gap-3 rounded-[10px] border border-primary/40 bg-primary-soft px-4 py-3 text-sm font-semibold text-ink">
                 <Checkbox
+                  className="mt-0.5"
                   checked={confirmedIdentity}
                   onCheckedChange={(checked) => setConfirmedIdentity(checked === true)}
                 />
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   I confirmed Bed {selectedPatient.bed_number} and patient name{" "}
                   <strong>{selectedPatient.full_name}</strong>.
                 </span>
@@ -527,22 +529,22 @@ export function NurseWorkspace({
 
             <CardContent className="space-y-6">
               {error ? (
-                <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-                  <AlertDescription className="font-medium text-[#991B1B]">{error}</AlertDescription>
+                <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+                  <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
                 </Alert>
               ) : null}
 
               {success ? (
-                <Alert className="border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]">
-                  <CheckCircle2 className="h-4 w-4 text-[#166534]" aria-hidden="true" />
-                  <AlertDescription className="font-medium text-[#166534]">
+                <Alert className="border-success-border bg-success-surface text-success-ink">
+                  <CheckCircle2 className="h-4 w-4 text-success-ink" aria-hidden="true" />
+                  <AlertDescription className="font-medium text-success-ink">
                     {success}
                   </AlertDescription>
                 </Alert>
               ) : null}
 
               <div className="space-y-3">
-                <h2 className="text-base font-bold text-[#0F172A]">
+                <h2 className="text-base font-bold text-ink tabular-nums">
                   Due doses ({upcomingDoses.length})
                 </h2>
                 {upcomingDoses.length > 0 ? (
@@ -575,24 +577,24 @@ export function NurseWorkspace({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-[#475569]">No due doses for this bed.</p>
+                  <p className="text-sm text-muted-foreground">No due doses for this bed.</p>
                 )}
               </div>
 
               {recordedDoses.length > 0 ? (
-                <div className="space-y-2.5 border-t border-[#CBD5E1] pt-4">
-                  <h2 className="text-base font-bold text-[#0F172A]">Recent recorded doses</h2>
+                <div className="space-y-2.5 border-t border-border pt-4">
+                  <h2 className="text-base font-bold text-ink">Recent recorded doses</h2>
                   <ul className="space-y-2">
                     {recordedDoses.map((dose) => (
                       <li
                         key={dose.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3"
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-[14px] border border-border bg-white px-4 py-3"
                       >
-                        <div>
-                          <p className="text-sm font-semibold text-[#0F172A]">
-                            {dose.drug_name} {dose.dose} — scheduled {formatDateTimeIST(dose.due_at)} IST
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold [overflow-wrap:anywhere] text-ink tabular-nums">
+                            {dose.drug_name} {dose.dose} - scheduled {formatDateTimeIST(dose.due_at)} IST
                           </p>
-                          <p className="text-xs text-[#475569]">
+                          <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
                             {dose.recorded_at ? `Recorded ${formatDateTimeIST(dose.recorded_at)} IST` : ""}
                             {dose.reason ? ` · Reason: ${dose.reason}` : ""}
                           </p>
