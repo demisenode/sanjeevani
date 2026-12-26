@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Sanjeevani logo</title><g transform="translate(-29.31 -29.31) scale(1.229)">
-  
-  <desc>Two interlocking rounded pill arches forming a balanced S, symbolizing doctor-to-family medication safety.</desc>
-  <g fill="#000000">
-    <!-- Upper rounded arch -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Sanjeevani</title>
+  <rect width="256" height="256" rx="56" fill="#F6F2EA"/>
+  <g transform="translate(18 18) scale(0.86)" fill="#14533C">
     <path d="M188 28 H104 A44 44 0 0 0 60 72 V76 A44 44 0 0 0 104 120 H152 A18 18 0 0 0 152 84 H104 A8 8 0 0 1 96 76 V72 A8 8 0 0 1 104 64 H188 A18 18 0 0 0 188 28 Z"/>
-    <!-- Lower rounded arch (exact 180-degree rotation symmetry with crisp 16px negative-space gap) -->
     <path d="M68 228 H152 A44 44 0 0 0 196 184 V180 A44 44 0 0 0 152 136 H104 A18 18 0 0 0 104 172 H152 A8 8 0 0 1 160 180 V184 A8 8 0 0 1 152 192 H68 A18 18 0 0 0 68 228 Z"/>
   </g>
-</g></svg>
+</svg>

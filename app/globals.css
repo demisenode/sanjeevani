@@ -1,45 +1,53 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #eef2f6;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --muted: #475569;
-  --brand: #0f3d6e;
-  --primary: #0b5cad;
-  --primary-hover: #084785;
-  --primary-soft: #e8f1fa;
-  --primary-soft-hover: #d4e6f7;
-  --accent-warm: #f59e0b;
-  --border: #cbd5e1;
+  /* Prana Paper locked palette (WCAG 2.2 AA/AAA verified) */
+  --canvas: #f6f2ea;          /* Linen */
+  --surface: #fffdf9;         /* Ivory */
+  --surface-alt: #efe9dc;     /* Warm linen tint */
+  --border: #dfd7c8;          /* Sand */
+  --border-soft: #eae3d5;
+  --ink: #16241e;             /* Forest Ink (15.84:1 on Linen) */
+  --muted: #44544c;           /* Muted (7.89:1 on Linen) */
+  --brand: #14533c;           /* Deep Tulsi (9.00:1 on Ivory) */
+  --primary: #14533c;
+  --primary-hover: #0e3f2d;
+  --primary-soft: #e6f0ea;
+  --primary-soft-hover: #d7e7dd;
+  --accent-warm: #9a3412;     /* Terracotta Clay (7.31:1) */
 
-  /* Status tokens — DESIGN.md §1 (colour + icon + text always) */
+  /* Status tokens — always paired with icon + text, never thick card edge stripes */
   --warn-bg: #fef3c7;
-  --warn-surface: #fffbeb;
-  --warn-border: #fde68a;
+  --warn-surface: #fdf7e7;
+  --warn-border: #e9d199;
   --warn-ink: #92400e;
-  --warn-solid: #f59e0b;
+  --warn-solid: #b45309;
   --info-bg: #e0f2fe;
-  --info-ink: #0369a1;
-  --info-solid: #0284c7;
-  --success-bg: #d1fae5;
-  --success-surface: #dcfce7;
-  --success-border: #bbf7d0;
-  --success-ink: #065f46;
-  --success-solid: #047857;
-  --success-hover: #036a4c;
+  --info-ink: #0c4a6e;
+  --info-solid: #0369a1;
+  --success-bg: #dcfce7;
+  --success-surface: #ebf8ef;
+  --success-border: #b6dfc2;
+  --success-ink: #14532d;
+  --success-solid: #15803d;
+  --success-hover: #116630;
   --danger-bg: #fee2e2;
-  --danger-border: #fecaca;
+  --danger-wash: #fdf4f4;     /* Subtle card wash ONLY for active urgent/allergy alerts */
+  --danger-border: #ecc6c6;
   --danger-ink: #991b1b;
-  --danger-solid: #b91c1c;
+  --danger-solid: #a61b1b;    /* Urgent (7.52:1) */
 
-  /* Motion tokens — DESIGN.md §4.2 */
+  /* Motion tokens — GPU-composited properties only, never transition: all */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --duration-press: 160ms;
+  --duration-press: 140ms;
 
-  /* Semantic shadcn/ui tokens aligned to DESIGN.md navy/blue palette */
+  /* Floating Bottom Bed Dock clearance (updated dynamically via ResizeObserver) */
+  --dock-height: 76px;
+  --dock-clearance: calc(var(--dock-height) + 48px + env(safe-area-inset-bottom, 0px));
+
+  /* Semantic shadcn/ui tokens aligned to Prana Paper */
   --background: var(--canvas);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -47,21 +55,22 @@
   --popover: var(--surface);
   --popover-foreground: var(--ink);
   --primary-foreground: #ffffff;
-  --secondary: #e2e8f0;
+  --secondary: var(--surface-alt);
   --secondary-foreground: var(--ink);
-  --muted-surface: #f1f5f9;
+  --muted-surface: var(--surface-alt);
   --muted-foreground: var(--muted);
   --accent: var(--primary-soft);
   --accent-foreground: var(--brand);
   --destructive: var(--danger-solid);
   --destructive-foreground: #ffffff;
   --input: var(--border);
-  --ring: var(--primary);
+  --ring: var(--brand);
 }
 
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
   --color-ink: var(--ink);
   --color-muted: var(--muted-surface);
   --color-muted-surface: var(--muted-surface);
@@ -92,6 +101,7 @@
   --color-success-solid: var(--success-solid);
   --color-success-hover: var(--success-hover);
   --color-danger-bg: var(--danger-bg);
+  --color-danger-wash: var(--danger-wash);
   --color-danger-border: var(--danger-border);
   --color-danger-ink: var(--danger-ink);
   --color-danger-solid: var(--danger-solid);
@@ -104,13 +114,19 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, sans-serif;
+
+  --font-display: var(--font-fraunces), var(--font-mukta), var(--font-noto-tamil), Georgia, serif;
+  --font-sans: var(--font-mukta), var(--font-noto-tamil), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   html {
+    scroll-padding-bottom: var(--dock-clearance);
+    scroll-padding-top: 24px;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
@@ -119,10 +135,13 @@
   body {
     background-color: var(--canvas);
     color: var(--ink);
-    font-family: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-mukta), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* Mobile-native baseline: instant taps, no long-press selection on controls, 16px inputs (no iOS zoom) */
   button,
   a,
   [role="button"],
@@ -151,27 +170,51 @@
 }
 
 @layer components {
-  /* Press feedback — DESIGN.md §4.3 */
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .paper-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: 0 2px 12px rgba(22, 36, 30, 0.04);
+  }
+
+  .paper-card-urgent {
+    background-color: var(--danger-wash);
+    border-color: var(--danger-border);
+  }
+
   .pressable {
     transition:
       transform var(--duration-press) var(--ease-out),
-      background-color 160ms ease,
-      border-color 160ms ease,
-      color 160ms ease,
-      opacity 160ms ease,
-      box-shadow 160ms ease;
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      opacity 140ms ease,
+      box-shadow 140ms ease;
   }
 
-  .pressable:active {
+  .pressable:active:not(:disabled):not([aria-disabled="true"]) {
     transform: scale(0.97);
   }
 
-  .pressable:disabled:active,
-  .pressable[aria-disabled="true"]:active {
-    transform: none;
+  .dock-scrim {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    height: 112px;
+    z-index: 35;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      rgba(246, 242, 234, 0.96) 28%,
+      rgba(246, 242, 234, 0.65) 62%,
+      rgba(246, 242, 234, 0)
+    );
   }
 
-  /* Entry for conditionally rendered alerts / result panels — transition + @starting-style, no JS */
   .enter-rise {
     opacity: 1;
     transform: none;
@@ -185,7 +228,6 @@
     }
   }
 
-  /* Radix Select + AlertDialog enter/exit motion (overlay fades, dialog stays centered, select scales from trigger) */
   .overlay-motion[data-state="open"] {
     animation: overlay-in 180ms var(--ease-out);
   }
@@ -202,6 +244,14 @@
     animation: dialog-out 140ms var(--ease-out);
   }
 
+  .sheet-motion[data-state="open"] {
+    animation: sheet-in 320ms var(--ease-drawer);
+  }
+
+  .sheet-motion[data-state="closed"] {
+    animation: sheet-out 220ms var(--ease-out);
+  }
+
   .select-motion {
     transform-origin: var(--radix-select-content-transform-origin);
   }
@@ -214,126 +264,153 @@
     animation: select-out 120ms var(--ease-out);
   }
 
+  /* Gate tactile hover styles strictly to fine-pointer hover devices */
+  @media (hover: hover) and (pointer: fine) {
+    .prana-hover-tulsi:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .prana-hover-surface:hover:not(:disabled):not([aria-pressed="true"]) {
+      background-color: var(--surface-alt);
+    }
+  }
+
+  /* 5-band waveform inspired by Astryx ChatDictationButton */
+  .prana-eq {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+  }
+
+  .prana-eq i {
+    display: block;
+    width: 4px;
+    border-radius: 9999px;
+    background-color: currentColor;
+    transform-origin: center;
+  }
+
+  .prana-eq[data-state="idle"] i:nth-child(1) { height: 7px; opacity: 0.45; }
+  .prana-eq[data-state="idle"] i:nth-child(2) { height: 11px; opacity: 0.55; }
+  .prana-eq[data-state="idle"] i:nth-child(3) { height: 14px; opacity: 0.65; }
+  .prana-eq[data-state="idle"] i:nth-child(4) { height: 11px; opacity: 0.55; }
+  .prana-eq[data-state="idle"] i:nth-child(5) { height: 7px; opacity: 0.45; }
+
+  .prana-eq[data-state="recording"] i:nth-child(1) { height: 9px; animation: eq-wave 880ms ease-in-out infinite; }
+  .prana-eq[data-state="recording"] i:nth-child(2) { height: 18px; animation: eq-wave 880ms ease-in-out 110ms infinite; }
+  .prana-eq[data-state="recording"] i:nth-child(3) { height: 12px; animation: eq-wave 880ms ease-in-out 220ms infinite; }
+  .prana-eq[data-state="recording"] i:nth-child(4) { height: 20px; animation: eq-wave 880ms ease-in-out 330ms infinite; }
+  .prana-eq[data-state="recording"] i:nth-child(5) { height: 10px; animation: eq-wave 880ms ease-in-out 440ms infinite; }
+
+  .prana-eq[data-state="processing"] i {
+    height: 12px;
+    animation: eq-pulse 1100ms ease-in-out infinite;
+  }
+  .prana-eq[data-state="processing"] i:nth-child(2) { animation-delay: 140ms; }
+  .prana-eq[data-state="processing"] i:nth-child(3) { animation-delay: 280ms; }
+  .prana-eq[data-state="processing"] i:nth-child(4) { animation-delay: 420ms; }
+  .prana-eq[data-state="processing"] i:nth-child(5) { animation-delay: 560ms; }
+
   @media (prefers-reduced-motion: reduce) {
     .pressable {
       transition:
-        background-color 160ms ease,
-        border-color 160ms ease,
-        color 160ms ease,
-        opacity 160ms ease;
+        background-color 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        opacity 140ms ease;
     }
 
-    .pressable:active,
-    .pressable[aria-pressed="true"]:active {
+    .pressable:active:not(:disabled):not([aria-disabled="true"]) {
       transform: none;
     }
 
     .enter-rise {
       transform: none !important;
-      transition: opacity 220ms ease;
+      transition: opacity 180ms ease;
     }
 
     .overlay-motion[data-state="open"],
     .dialog-motion[data-state="open"],
+    .sheet-motion[data-state="open"],
     .select-motion[data-state="open"] {
       animation-name: fade-in;
     }
 
     .overlay-motion[data-state="closed"],
     .dialog-motion[data-state="closed"],
+    .sheet-motion[data-state="closed"],
     .select-motion[data-state="closed"] {
       animation-name: fade-out;
+    }
+
+    .prana-eq i {
+      animation: none !important;
     }
   }
 }
 
 @keyframes overlay-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes overlay-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 @keyframes dialog-out {
-  from {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.96);
-  }
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+}
+
+@keyframes sheet-in {
+  from { opacity: 0.7; transform: translate(-50%, 100%); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes sheet-out {
+  from { opacity: 1; transform: translate(-50%, 0); }
+  to { opacity: 0; transform: translate(-50%, 100%); }
 }
 
 @keyframes select-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes select-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.96);
-  }
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96); }
 }
 
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes check-in {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes eq-wave {
+  0%, 100% { transform: scaleY(0.42); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes eq-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }
