@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { DoctorWorkspace } from "@/components/doctor-workspace";
+import { DoctorWorkspace, type DoctorPatient } from "@/components/doctor-workspace";
+import type { PatientDocumentRow } from "@/components/patient-documents-panel";
 import { StaffShell } from "@/components/staff-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { roleHomePath } from "@/lib/auth";
@@ -14,6 +15,11 @@ import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/serv
 
 function getSevenDaysAgoIso(): string {
   return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function firstRelated<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
 export default async function DoctorPage({
@@ -46,68 +52,126 @@ export default async function DoctorPage({
   const admin = createSupabaseAdminClient();
 
   const [
-    { data: patients },
+    { data: admissionRows },
     { data: orders },
     { data: guideRows },
     { data: activeLinkRows },
+    { data: documentRows },
     smokeAudioUrl,
   ] = await Promise.all([
     supabase
-      .from("patients")
-      .select("id, bed_number, full_name, age, language, allergies, uhid")
+      .from("admissions")
+      .select(
+        "id, patient_id, language, allergies, admitting_diagnosis, clinically_cleared_at, discharge_ready_at, withdraw_reason, patients!inner(id, full_name, age, uhid, phone), ward_beds!inner(label)",
+      )
       .eq("status", "admitted")
-      .order("bed_number"),
+      .order("created_at"),
     supabase
       .from("medication_orders")
       .select(
-        "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
+        "id, admission_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
       )
-      .or(`status.in.(prescribed,dispensed),created_at.gte.${sevenDaysAgoIso}`)
+      .or(`status.in.(prescribed,dispensed,completed),created_at.gte.${sevenDaysAgoIso}`)
       .order("created_at", { ascending: false })
       .limit(200),
     supabase
       .from("bedside_instructions")
-      .select("patient_id, language, status, approved_by")
+      .select("admission_id, language, status, approved_by")
       .in("status", ["stale", "approved"])
       .not("approved_by", "is", null),
-    // Server-only metadata: strictly patient_id + expires_at (never token_hash).
+    // Server-only metadata: strictly admission_id + expires_at (never token_hash).
     admin
       .from("bedside_links")
-      .select("patient_id, expires_at")
+      .select("admission_id, expires_at")
       .is("revoked_at", null)
       .gt("expires_at", nowIso),
+    supabase
+      .from("patient_documents")
+      .select(
+        "id, admission_id, category, label, created_at, patient_document_versions(id, version, original_file_name, mime_type, size_bytes, upload_status, verification_status, reviewed_by, reviewed_at, rejection_reason, voided_at, void_reason, created_at)",
+      )
+      .order("created_at", { ascending: false }),
     smokeAudioPromise,
   ]);
 
+  const patients: DoctorPatient[] = (admissionRows ?? [])
+    .map((row) => {
+      const patient = firstRelated(
+        row.patients as
+          | { id: string; full_name: string; age: number; uhid: string; phone: string }
+          | Array<{ id: string; full_name: string; age: number; uhid: string; phone: string }>,
+      );
+      const bed = firstRelated(
+        row.ward_beds as { label: string } | Array<{ label: string }>,
+      );
+      if (!patient || !bed) return null;
+      return {
+        id: row.id,
+        patient_id: row.patient_id,
+        bed_number: bed.label,
+        full_name: patient.full_name,
+        age: patient.age,
+        phone: patient.phone,
+        language: row.language,
+        allergies: row.allergies ?? [],
+        admitting_diagnosis: row.admitting_diagnosis,
+        uhid: patient.uhid,
+        clinically_cleared_at: row.clinically_cleared_at,
+        discharge_ready_at: row.discharge_ready_at,
+        withdraw_reason: row.withdraw_reason,
+      };
+    })
+    .filter((item): item is DoctorPatient => item !== null)
+    .sort((a, b) => a.bed_number.localeCompare(b.bed_number, undefined, { numeric: true }));
+
   const activeLinks: Record<string, string> = {};
   for (const row of activeLinkRows ?? []) {
-    const existing = activeLinks[row.patient_id];
+    const existing = activeLinks[row.admission_id];
     if (!existing || Date.parse(row.expires_at) > Date.parse(existing)) {
-      activeLinks[row.patient_id] = row.expires_at;
+      activeLinks[row.admission_id] = row.expires_at;
     }
   }
 
   const approvedGuideKeys = new Set(
     (guideRows ?? [])
       .filter((guide) => guide.status === "approved")
-      .map((guide) => `${guide.patient_id}:${guide.language}`),
+      .map((guide) => `${guide.admission_id}:${guide.language}`),
   );
   const staleGuides = (guideRows ?? [])
     .filter(
       (guide) =>
         guide.status === "stale" &&
-        !approvedGuideKeys.has(`${guide.patient_id}:${guide.language}`),
+        !approvedGuideKeys.has(`${guide.admission_id}:${guide.language}`),
     )
-    .map((guide) => ({ patient_id: guide.patient_id, language: guide.language }));
+    .map((guide) => ({ admission_id: guide.admission_id, language: guide.language }));
+
+  const documentsByAdmission: Record<string, PatientDocumentRow[]> = {};
+  for (const row of documentRows ?? []) {
+    const list = documentsByAdmission[row.admission_id] ?? [];
+    list.push({
+      id: row.id,
+      admission_id: row.admission_id,
+      category: row.category,
+      label: row.label,
+      created_at: row.created_at,
+      patient_document_versions: Array.isArray(row.patient_document_versions)
+        ? row.patient_document_versions
+        : row.patient_document_versions
+          ? [row.patient_document_versions]
+          : [],
+    });
+    documentsByAdmission[row.admission_id] = list;
+  }
 
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
       <div className="space-y-6">
         <DoctorWorkspace
-          patients={patients ?? []}
+          patients={patients}
           orders={orders ?? []}
-          staleGuides={staleGuides ?? []}
+          staleGuides={staleGuides}
           activeLinks={activeLinks}
+          documentsByAdmission={documentsByAdmission}
           demoMode={isDemoMode()}
         />
 

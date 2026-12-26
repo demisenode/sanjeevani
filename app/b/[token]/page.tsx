@@ -49,13 +49,13 @@ export default async function FamilyBedsidePage({
     );
   }
 
-  const guides = await loadFamilyGuides(linkResult.link.patient_id);
+  const guides = await loadFamilyGuides(linkResult.admission.id);
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas pt-[env(safe-area-inset-top,0px)]">
       <FamilyBedsideView
         token={token}
-        bedNumber={linkResult.patient.bed_number || "—"}
+        bedNumber={linkResult.admission.bed_label || "—"}
         guides={guides}
       />
     </div>

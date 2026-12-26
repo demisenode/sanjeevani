@@ -74,6 +74,7 @@ interface OrderDraftFormProps {
   formError: string | null;
   formSuccess: string | null;
   submitting: boolean;
+  lockedReason?: string | null;
   onChange: (patch: Partial<OrderDraftState>) => void;
   onSubmit: () => void;
 }
@@ -87,6 +88,7 @@ export function OrderDraftForm({
   formError,
   formSuccess,
   submitting,
+  lockedReason = null,
   onChange,
   onSubmit,
 }: OrderDraftFormProps) {
@@ -131,6 +133,14 @@ export function OrderDraftForm({
       noValidate
       className="space-y-4"
     >
+      {lockedReason ? (
+        <div
+          role="alert"
+          className="enter-rise rounded-[14px] border border-warn-border bg-warn-bg px-4 py-3 text-sm font-semibold text-warn-ink"
+        >
+          {lockedReason}
+        </div>
+      ) : null}
       <div className="grid gap-3.5 sm:grid-cols-[1.4fr_1fr]">
         <div className="space-y-1.5">
           <Label htmlFor="drugName">Drug name</Label>
@@ -424,14 +434,21 @@ export function OrderDraftForm({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-        <Button type="submit" size="lg" disabled={lockSave || submitting} className="w-full sm:w-auto sm:px-7">
+        <Button
+          type="submit"
+          size="lg"
+          disabled={lockSave || submitting || Boolean(lockedReason)}
+          className="w-full sm:w-auto sm:px-7"
+        >
           {submitting
             ? "Saving order..."
-            : lockSave
-              ? "Acknowledge warning above"
-              : warnings.length > 0
-                ? "Acknowledge & save order"
-                : `Confirm & save for Bed ${bedNumber}`}
+            : lockedReason
+              ? "Order entry locked"
+              : lockSave
+                ? "Acknowledge warning above"
+                : warnings.length > 0
+                  ? "Acknowledge & save order"
+                  : `Confirm & save for Bed ${bedNumber}`}
         </Button>
       </div>
     </form>

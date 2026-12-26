@@ -22,12 +22,16 @@ const STAFF_SEED: ReadonlyArray<{
   { email: "doctor@sanjeevani.demo", fullName: "Dr. Meera Kulkarni", role: "doctor" },
   { email: "nurse@sanjeevani.demo", fullName: "Sister Ananya Nair", role: "nurse" },
   { email: "dispensary@sanjeevani.demo", fullName: "Rohan Deshmukh", role: "dispensary" },
+  { email: "receptionist@sanjeevani.demo", fullName: "Priya Sharma", role: "receptionist" },
 ];
 
 const PATIENT_SEED: ReadonlyArray<{
   uhid: string;
   full_name: string;
   age: number;
+  phone: string;
+  attendant_name: string;
+  attendant_phone: string;
   bed_number: string;
   language: SupportedLanguage;
   allergies: string[];
@@ -37,6 +41,9 @@ const PATIENT_SEED: ReadonlyArray<{
     uhid: "SJ-DEMO-101",
     full_name: "Asha Devi",
     age: 58,
+    phone: "+91-90000-00101",
+    attendant_name: "Ramesh Devi",
+    attendant_phone: "+91-90000-01101",
     bed_number: "101",
     language: "hi-IN",
     allergies: [],
@@ -46,6 +53,9 @@ const PATIENT_SEED: ReadonlyArray<{
     uhid: "SJ-DEMO-102",
     full_name: "Karthik Subramanian",
     age: 44,
+    phone: "+91-90000-00102",
+    attendant_name: "Meena Subramanian",
+    attendant_phone: "+91-90000-01102",
     bed_number: "102",
     language: "ta-IN",
     allergies: ["Penicillin"],
@@ -55,6 +65,9 @@ const PATIENT_SEED: ReadonlyArray<{
     uhid: "SJ-DEMO-103",
     full_name: "Sujit Banerjee",
     age: 63,
+    phone: "+91-90000-00103",
+    attendant_name: "Rina Banerjee",
+    attendant_phone: "+91-90000-01103",
     bed_number: "103",
     language: "bn-IN",
     allergies: [],
@@ -64,6 +77,9 @@ const PATIENT_SEED: ReadonlyArray<{
     uhid: "SJ-DEMO-104",
     full_name: "Lakshmi Reddy",
     age: 51,
+    phone: "+91-90000-00104",
+    attendant_name: "Suresh Reddy",
+    attendant_phone: "+91-90000-01104",
     bed_number: "104",
     language: "te-IN",
     allergies: [],
@@ -73,6 +89,9 @@ const PATIENT_SEED: ReadonlyArray<{
     uhid: "SJ-DEMO-105",
     full_name: "Mahesh Verma",
     age: 37,
+    phone: "+91-90000-00105",
+    attendant_name: "Neha Verma",
+    attendant_phone: "+91-90000-01105",
     bed_number: "105",
     language: "hi-IN",
     allergies: [],
@@ -105,6 +124,7 @@ async function main() {
   const userByEmail = new Map(
     existingList.users.filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u]),
   );
+  const userIdByEmail = new Map<string, string>();
 
   for (const staff of STAFF_SEED) {
     let user = userByEmail.get(staff.email);
@@ -137,17 +157,85 @@ async function main() {
         { onConflict: "id" },
       );
     if (profileError) throw profileError;
+    userIdByEmail.set(staff.email.toLowerCase(), user.id);
   }
 
-  const { error: patientError } = await admin
-    .from("patients")
-    .upsert(
-      PATIENT_SEED.map((p) => ({ ...p, status: "admitted" })),
-      { onConflict: "uhid" },
-    );
+  const { error: patientError } = await admin.from("patients").upsert(
+    PATIENT_SEED.map(
+      ({
+        uhid,
+        full_name,
+        age,
+        phone,
+        attendant_name,
+        attendant_phone,
+      }) => ({ uhid, full_name, age, phone, attendant_name, attendant_phone }),
+    ),
+    { onConflict: "uhid" },
+  );
   if (patientError) throw patientError;
 
-  console.log(`Upserted ${STAFF_SEED.length} staff profiles and ${PATIENT_SEED.length} patients.`);
+  const { data: patientRows, error: patientFetchError } = await admin
+    .from("patients")
+    .select("id, uhid")
+    .in(
+      "uhid",
+      PATIENT_SEED.map((p) => p.uhid),
+    );
+  if (patientFetchError) throw patientFetchError;
+  const patientIdByUhid = new Map((patientRows ?? []).map((row) => [row.uhid, row.id]));
+
+  const { error: bedError } = await admin
+    .from("ward_beds")
+    .upsert(
+      ["101", "102", "103", "104", "105"].map((label) => ({ label, active: true })),
+      { onConflict: "label" },
+    );
+  if (bedError) throw bedError;
+
+  const { data: bedRows, error: bedFetchError } = await admin
+    .from("ward_beds")
+    .select("id, label")
+    .in(
+      "label",
+      PATIENT_SEED.map((p) => p.bed_number),
+    );
+  if (bedFetchError) throw bedFetchError;
+  const bedIdByLabel = new Map((bedRows ?? []).map((row) => [row.label, row.id]));
+  const doctorId = userIdByEmail.get("doctor@sanjeevani.demo") ?? null;
+
+  for (const seedPatient of PATIENT_SEED) {
+    const patientId = patientIdByUhid.get(seedPatient.uhid);
+    const bedId = bedIdByLabel.get(seedPatient.bed_number);
+    if (!patientId || !bedId) {
+      throw new Error(`Missing seeded patient or bed for ${seedPatient.uhid}`);
+    }
+    const { data: existingAdmission, error: admissionError } = await admin
+      .from("admissions")
+      .select("id")
+      .eq("patient_id", patientId)
+      .eq("status", "admitted")
+      .maybeSingle();
+    if (admissionError) throw admissionError;
+    if (existingAdmission) continue;
+
+    const { error: insertAdmissionError } = await admin.from("admissions").insert({
+      patient_id: patientId,
+      bed_id: bedId,
+      language: seedPatient.language,
+      status: "admitted",
+      allergies: seedPatient.allergies,
+      admitting_diagnosis: seedPatient.admission_diagnosis,
+      clinically_cleared_by: doctorId,
+      clinically_cleared_at: doctorId ? new Date().toISOString() : null,
+      created_by: doctorId,
+    });
+    if (insertAdmissionError) throw insertAdmissionError;
+  }
+
+  console.log(
+    `Upserted ${STAFF_SEED.length} staff profiles, ${PATIENT_SEED.length} patients, and active demo stays.`,
+  );
 }
 
 main().catch((err) => {

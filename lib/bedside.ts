@@ -6,11 +6,11 @@ import { SUPPORTED_LANGUAGES } from "./constants";
 export const RATE_LIMIT_PER_HOUR = 10;
 
 export const createBedsideLinkSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
 });
 
 export const revokeBedsideLinkSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
 });
 
 export const replyQuestionSchema = z.object({
@@ -139,14 +139,14 @@ export type ActiveBedsideLinkResult =
       tokenHash: string;
       link: {
         token_hash: string;
-        patient_id: string;
+        admission_id: string;
         expires_at: string;
         revoked_at: string | null;
       };
-      patient: {
+      admission: {
         id: string;
-        bed_number: string;
         status: string;
+        bed_label: string;
       };
     }
   | {
@@ -164,27 +164,33 @@ export async function resolveActiveBedsideLink(
   }
 
   const tokenHash = hashBedsideToken(token);
-  // Strictly select bed_number only — never diagnosis, full name, or UHID.
+  // Strictly select bed label + status only — never diagnosis, full name, or UHID.
   const { data, error } = await admin
     .from("bedside_links")
     .select(
-      "token_hash, patient_id, expires_at, revoked_at, patients!inner(id, bed_number, status)",
+      "token_hash, admission_id, expires_at, revoked_at, admissions!inner(id, status, ward_beds!inner(label))",
     )
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
-  const patient = data
-    ? Array.isArray(data.patients)
-      ? data.patients[0]
-      : data.patients
+  const admission = data
+    ? Array.isArray(data.admissions)
+      ? data.admissions[0]
+      : data.admissions
+    : null;
+  const bed = admission
+    ? Array.isArray(admission.ward_beds)
+      ? admission.ward_beds[0]
+      : admission.ward_beds
     : null;
 
   if (
     error ||
     !data ||
     !isBedsideLinkActive(data) ||
-    !patient ||
-    patient.status !== "admitted"
+    !admission ||
+    admission.status !== "admitted" ||
+    !bed
   ) {
     return {
       ok: false,
@@ -198,14 +204,14 @@ export async function resolveActiveBedsideLink(
     tokenHash,
     link: {
       token_hash: data.token_hash,
-      patient_id: data.patient_id,
+      admission_id: data.admission_id,
       expires_at: data.expires_at,
       revoked_at: data.revoked_at,
     },
-    patient: {
-      id: patient.id,
-      bed_number: patient.bed_number,
-      status: patient.status,
+    admission: {
+      id: admission.id,
+      status: admission.status,
+      bed_label: bed.label,
     },
   };
 }

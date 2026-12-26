@@ -23,7 +23,7 @@ import { formatDateTimeIST } from "@/lib/orders";
 
 export interface InboxQuestion {
   id: string;
-  patient_id: string;
+  admission_id: string;
   bed_number: string;
   language: string | null;
   original_text: string;
@@ -294,8 +294,20 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                             Urgent
                           </Badge>
                         ) : null}
-                        <Badge variant={q.status === "answered" ? "given" : "prescribed"}>
-                          {q.status === "answered" ? "Answered" : "Open"}
+                        <Badge
+                          variant={
+                            q.status === "answered"
+                              ? "given"
+                              : q.status === "closed"
+                                ? "neutral"
+                                : "prescribed"
+                          }
+                        >
+                          {q.status === "answered"
+                            ? "Answered"
+                            : q.status === "closed"
+                              ? "Closed"
+                              : "Open"}
                         </Badge>
                       </div>
                       <p className="mt-1 text-sm font-medium [overflow-wrap:anywhere] text-ink">
@@ -312,7 +324,14 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                     </span>
                   </div>
 
-                  {q.status === "answered" ? (
+                  {q.status === "closed" ? (
+                    <div className="space-y-1 rounded-[10px] border border-border bg-muted-surface p-3 text-xs text-muted-foreground">
+                      <p className="font-semibold text-ink">Closed at discharge</p>
+                      <p>
+                        This question was closed when the stay ended and cannot be replied to.
+                      </p>
+                    </div>
+                  ) : q.status === "answered" ? (
                     <div className="space-y-1 rounded-[10px] border border-success-solid/30 bg-success-bg/40 p-3 text-xs text-success-ink">
                       <p>
                         <strong>Your reply (EN):</strong> {q.reply_en}

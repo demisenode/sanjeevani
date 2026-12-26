@@ -45,6 +45,7 @@ export async function POST(
     );
   }
   const { tokenHash, link } = linkResult;
+  const admissionId = link.admission_id;
 
   const contentType = request.headers.get("content-type") ?? "";
   let originalText = "";
@@ -148,7 +149,7 @@ export async function POST(
     const { data: ticket } = await admin
       .from("questions")
       .insert({
-        patient_id: link.patient_id,
+        admission_id: admissionId,
         link_token_hash: tokenHash,
         language,
         original_text: originalText,
@@ -172,7 +173,7 @@ export async function POST(
   const { data: approvedList } = await admin
     .from("bedside_instructions")
     .select("language, source_en, translated, checks, approved_by")
-    .eq("patient_id", link.patient_id)
+    .eq("admission_id", admissionId)
     .eq("status", "approved")
     .not("approved_by", "is", null)
     .order("approved_at", { ascending: false });
@@ -219,7 +220,7 @@ export async function POST(
       const { data: ticket } = await admin
         .from("questions")
         .insert({
-          patient_id: link.patient_id,
+          admission_id: admissionId,
           link_token_hash: tokenHash,
           language,
           original_text: originalText,
@@ -243,7 +244,7 @@ export async function POST(
   const { data: ticket } = await admin
     .from("questions")
     .insert({
-      patient_id: link.patient_id,
+      admission_id: admissionId,
       link_token_hash: tokenHash,
       language,
       original_text: originalText,

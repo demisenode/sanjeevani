@@ -22,13 +22,13 @@ export const TRANSCRIBE_MODES = ["codemix", "transcribe", "translate"] as const;
 export type TranscribeMode = (typeof TRANSCRIBE_MODES)[number];
 
 export const transcribeMetaSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
   mode: z.enum(TRANSCRIBE_MODES).default("codemix"),
   languageCode: z.enum(SUPPORTED_LANGUAGES).optional(),
 });
 
 export const extractRequestSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
   transcript: z
     .string()
     .trim()

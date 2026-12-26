@@ -29,7 +29,7 @@ export async function GET(
       .eq("link_token_hash", tokenHash)
       .order("created_at", { ascending: false })
       .limit(20),
-    loadFamilyGuides(link.patient_id),
+    loadFamilyGuides(link.admission_id),
   ]);
 
   if (error) {

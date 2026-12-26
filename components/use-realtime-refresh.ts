@@ -9,7 +9,12 @@ export type RealtimeTable =
   | "dose_events"
   | "clinical_notes"
   | "questions"
-  | "bedside_instructions";
+  | "bedside_instructions"
+  | "admissions"
+  | "ward_beds"
+  | "patient_documents"
+  | "patient_document_versions"
+  | "reception_queries";
 
 export type RealtimeStatus = "connecting" | "connected" | "error";
 

@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, draftInstructionSchema);
   if (parsed.error) return parsed.error;
 
-  const { patientId, language, adviceEn, translationMode, demoTamper } = parsed.data;
+  const { admissionId, language, adviceEn, translationMode, demoTamper } = parsed.data;
 
   if (!hasNativeTemplate(language)) {
     const supported = supportedTemplateLanguages()
@@ -39,18 +39,30 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
-    .select("id, status")
-    .eq("id", patientId)
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
+    .select("id, status, clinically_cleared_at, discharge_ready_at")
+    .eq("id", admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Instructions can only be drafted for admitted patients." },
+      { status: 409 },
+    );
+  }
+  if (!admission.clinically_cleared_at) {
+    return NextResponse.json(
+      { error: "Clinical clearance is required before drafting instructions." },
+      { status: 409 },
+    );
+  }
+  if (admission.discharge_ready_at) {
+    return NextResponse.json(
+      { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
       { status: 409 },
     );
   }
@@ -58,7 +70,7 @@ export async function POST(request: Request) {
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
     .select("id, drug_name, dose, route, times, food, days, created_at")
-    .eq("patient_id", patientId)
+    .eq("admission_id", admissionId)
     .in("status", ["prescribed", "dispensed"])
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
@@ -154,7 +166,7 @@ export async function POST(request: Request) {
   const { data: rows, error: rpcError } = await supabase.rpc(
     "save_instruction_draft",
     {
-      p_patient: patientId,
+      p_admission: admissionId,
       p_language: language,
       p_source_en: sourceEn,
       p_translated: translated,

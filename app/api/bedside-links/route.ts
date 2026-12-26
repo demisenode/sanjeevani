@@ -22,18 +22,30 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
-    .select("id, status")
-    .eq("id", parsed.data.patientId)
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
+    .select("id, status, clinically_cleared_at, discharge_ready_at")
+    .eq("id", parsed.data.admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Bedside QR links can only be created for admitted patients." },
+      { status: 409 },
+    );
+  }
+  if (!admission.clinically_cleared_at) {
+    return NextResponse.json(
+      { error: "Clinical clearance is required before creating a bedside QR link." },
+      { status: 409 },
+    );
+  }
+  if (admission.discharge_ready_at) {
+    return NextResponse.json(
+      { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
       { status: 409 },
     );
   }
@@ -41,7 +53,7 @@ export async function POST(request: Request) {
   const { data: activeOrders } = await supabase
     .from("medication_orders")
     .select("days")
-    .eq("patient_id", parsed.data.patientId)
+    .eq("admission_id", parsed.data.admissionId)
     .in("status", ["prescribed", "dispensed"]);
 
   const token = generateBedsideToken();
@@ -53,12 +65,12 @@ export async function POST(request: Request) {
   await admin
     .from("bedside_links")
     .update({ revoked_at: new Date().toISOString() })
-    .eq("patient_id", parsed.data.patientId)
+    .eq("admission_id", parsed.data.admissionId)
     .is("revoked_at", null);
 
   const { error: insertError } = await admin.from("bedside_links").insert({
     token_hash: tokenHash,
-    patient_id: parsed.data.patientId,
+    admission_id: parsed.data.admissionId,
     expires_at: expiresAt,
   });
 

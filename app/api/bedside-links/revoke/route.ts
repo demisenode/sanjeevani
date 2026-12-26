@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const { error } = await admin
     .from("bedside_links")
     .update({ revoked_at: new Date().toISOString() })
-    .eq("patient_id", parsed.data.patientId)
+    .eq("admission_id", parsed.data.admissionId)
     .is("revoked_at", null);
 
   if (error) {

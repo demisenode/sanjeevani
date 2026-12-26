@@ -16,18 +16,30 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
-    .select("id, allergies, status")
-    .eq("id", input.patientId)
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
+    .select("id, status, allergies, clinically_cleared_at, discharge_ready_at")
+    .eq("id", input.admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Orders can only be created for admitted patients." },
+      { status: 409 },
+    );
+  }
+  if (!admission.clinically_cleared_at) {
+    return NextResponse.json(
+      { error: "Doctor or nurse must verify allergies and diagnosis before orders can be created." },
+      { status: 409 },
+    );
+  }
+  if (admission.discharge_ready_at) {
+    return NextResponse.json(
+      { error: "Admission is ready for discharge. Withdraw discharge readiness to add orders." },
       { status: 409 },
     );
   }
@@ -35,7 +47,7 @@ export async function POST(request: Request) {
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
     .select("drug_name")
-    .eq("patient_id", input.patientId)
+    .eq("admission_id", input.admissionId)
     .in("status", ["prescribed", "dispensed"]);
 
   if (ordersError) {
@@ -48,7 +60,7 @@ export async function POST(request: Request) {
 
   const warnings = findOrderWarnings(
     input.drugName,
-    patient.allergies,
+    admission.allergies,
     (activeOrders ?? []).map((row) => row.drug_name),
   );
 
@@ -64,7 +76,7 @@ export async function POST(request: Request) {
   }
 
   const { data: orderId, error: rpcError } = await supabase.rpc("create_order", {
-    p_patient: input.patientId,
+    p_admission: input.admissionId,
     p_drug: input.drugName,
     p_dose: input.dose,
     p_route: input.route,

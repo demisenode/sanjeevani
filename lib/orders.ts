@@ -13,8 +13,13 @@ export const ROUTE_OPTIONS = ["Oral", "IV", "IM", "SC", "Topical", "Inhaled"] as
 export const FOOD_OPTIONS = ["before", "after", "any"] as const;
 export type FoodTiming = (typeof FOOD_OPTIONS)[number];
 
-export const ORDER_STATUSES = ["prescribed", "dispensed", "stopped"] as const;
+export const ORDER_STATUSES = ["prescribed", "dispensed", "completed", "stopped"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ACTIVE_ORDER_STATUSES = ["prescribed", "dispensed"] as const;
+
+export function isActiveOrderStatus(status: string): boolean {
+  return status === "prescribed" || status === "dispensed";
+}
 
 export const DOSE_STATUSES = ["due", "given", "held", "missed", "cancelled"] as const;
 export type DoseStatus = (typeof DOSE_STATUSES)[number];
@@ -25,7 +30,7 @@ export type RecordDoseStatus = (typeof RECORD_DOSE_STATUSES)[number];
 export const OVERDUE_THRESHOLD_MS = 30 * 60 * 1000;
 
 export const createOrderSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
   drugName: z.string().trim().min(1, "Drug name is required.").max(120),
   dose: z.string().trim().min(1, "Dose is required.").max(80),
   route: z.string().trim().min(1, "Route is required.").max(40),
@@ -113,6 +118,27 @@ export function findOrderWarnings(
   }
 
   return warnings;
+}
+
+/**
+ * Finds recorded allergies that match any currently active drug name.
+ * Shared by doctor and nurse panels so conflict logic stays in one place.
+ */
+export function findAllergyConflicts(
+  allergies: string[] | null | undefined,
+  activeDrugNames: string[],
+): OrderWarning[] {
+  const seen = new Set<string>();
+  const conflicts: OrderWarning[] = [];
+  for (const drug of activeDrugNames) {
+    for (const warning of findOrderWarnings(drug, allergies, [])) {
+      const key = `${normalizeDrugName(drug)}|${warning.label.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      conflicts.push(warning);
+    }
+  }
+  return conflicts;
 }
 
 export function isDoseOverdue(

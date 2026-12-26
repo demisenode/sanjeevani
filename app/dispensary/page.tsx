@@ -13,13 +13,24 @@ export default async function DispensaryPage() {
   const { data: rows } = await supabase
     .from("medication_orders")
     .select(
-      "id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at, patients(bed_number, uhid, allergies)",
+      "id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at, admissions!inner(status, allergies, patients!inner(uhid), ward_beds!inner(label))",
     )
+    .eq("admissions.status", "admitted")
     .in("status", ["prescribed", "dispensed"])
     .order("created_at", { ascending: false });
 
   const orders: DispensaryOrder[] = (rows ?? []).map((row) => {
-    const patient = Array.isArray(row.patients) ? row.patients[0] : row.patients;
+    const admission = Array.isArray(row.admissions) ? row.admissions[0] : row.admissions;
+    const patient = admission
+      ? Array.isArray(admission.patients)
+        ? admission.patients[0]
+        : admission.patients
+      : null;
+    const bed = admission
+      ? Array.isArray(admission.ward_beds)
+        ? admission.ward_beds[0]
+        : admission.ward_beds
+      : null;
     return {
       id: row.id,
       drug_name: row.drug_name,
@@ -32,9 +43,9 @@ export default async function DispensaryPage() {
       collected_by_name: row.collected_by_name,
       dispensed_at: row.dispensed_at,
       created_at: row.created_at,
-      bed_number: patient?.bed_number ?? "—",
+      bed_number: bed?.label ?? "—",
       uhid: patient?.uhid ?? "—",
-      allergies: patient?.allergies ?? [],
+      allergies: admission?.allergies ?? [],
     };
   });
 

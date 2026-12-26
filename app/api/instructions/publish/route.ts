@@ -20,12 +20,39 @@ export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
   const { data: row, error: fetchError } = await supabase
     .from("bedside_instructions")
-    .select("id, status, checks, patient_id, language, source_en")
+    .select("id, status, checks, admission_id, language, source_en")
     .eq("id", parsed.data.id)
     .single();
 
   if (fetchError || !row) {
     return NextResponse.json({ error: "Instruction draft not found." }, { status: 404 });
+  }
+
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
+    .select("id, status, clinically_cleared_at, discharge_ready_at")
+    .eq("id", row.admission_id)
+    .single();
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
+  }
+  if (admission.status !== "admitted") {
+    return NextResponse.json(
+      { error: "Instructions can only be published for admitted patients." },
+      { status: 409 },
+    );
+  }
+  if (!admission.clinically_cleared_at) {
+    return NextResponse.json(
+      { error: "Clinical clearance is required before publishing instructions." },
+      { status: 409 },
+    );
+  }
+  if (admission.discharge_ready_at) {
+    return NextResponse.json(
+      { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
+      { status: 409 },
+    );
   }
 
   const checksOk =
@@ -36,7 +63,7 @@ export async function POST(request: Request) {
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
     .select("id, drug_name, dose, route, times, food, days, created_at")
-    .eq("patient_id", row.patient_id)
+    .eq("admission_id", row.admission_id)
     .in("status", ["prescribed", "dispensed"])
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
@@ -78,7 +105,9 @@ export async function POST(request: Request) {
       message.includes("stale") ||
       message.includes("already published") ||
       message.includes("safety checks") ||
-      message.includes("not admitted")
+      message.includes("not admitted") ||
+      message.includes("not clinically cleared") ||
+      message.includes("ready for discharge")
     ) {
       return NextResponse.json({ error: message }, { status: 409 });
     }
