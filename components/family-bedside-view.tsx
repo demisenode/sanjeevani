@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import {
   APP_NAME,
   LANGUAGE_LABELS,
+  PROTOTYPE_NOTICE,
   isSupportedLanguage,
   type SupportedLanguage,
 } from "@/lib/constants";
@@ -250,8 +251,11 @@ export function FamilyBedsideView({
       {/* Header — strictly bed number only (zero diagnosis, full name, or UHID) */}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-muted-foreground">
-            {APP_NAME} bedside guide
+          <p className="text-xs font-semibold text-muted-foreground">
+            {APP_NAME} bedside guide ·{" "}
+            <span role="note" className="text-accent-warm">
+              {PROTOTYPE_NOTICE}
+            </span>
           </p>
           <h1 className="font-display text-3xl leading-[1.1] font-semibold tracking-[-0.025em] text-ink tabular-nums [overflow-wrap:anywhere]">
             बेड {bedNumber}
