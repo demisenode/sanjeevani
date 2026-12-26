@@ -42,29 +42,50 @@ export default async function DoctorPage({
     : Promise.resolve(null);
 
   const sevenDaysAgoIso = getSevenDaysAgoIso();
+  const nowIso = new Date().toISOString();
+  const admin = createSupabaseAdminClient();
 
-  const [{ data: patients }, { data: orders }, { data: guideRows }, smokeAudioUrl] =
-    await Promise.all([
-      supabase
-        .from("patients")
-        .select("id, bed_number, full_name, age, language, allergies, uhid")
-        .eq("status", "admitted")
-        .order("bed_number"),
-      supabase
-        .from("medication_orders")
-        .select(
-          "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
-        )
-        .or(`status.in.(prescribed,dispensed),created_at.gte.${sevenDaysAgoIso}`)
-        .order("created_at", { ascending: false })
-        .limit(200),
-      supabase
-        .from("bedside_instructions")
-        .select("patient_id, language, status, approved_by")
-        .in("status", ["stale", "approved"])
-        .not("approved_by", "is", null),
-      smokeAudioPromise,
-    ]);
+  const [
+    { data: patients },
+    { data: orders },
+    { data: guideRows },
+    { data: activeLinkRows },
+    smokeAudioUrl,
+  ] = await Promise.all([
+    supabase
+      .from("patients")
+      .select("id, bed_number, full_name, age, language, allergies, uhid")
+      .eq("status", "admitted")
+      .order("bed_number"),
+    supabase
+      .from("medication_orders")
+      .select(
+        "id, patient_id, drug_name, dose, route, times, food, days, status, collected_by_name, dispensed_at, created_at",
+      )
+      .or(`status.in.(prescribed,dispensed),created_at.gte.${sevenDaysAgoIso}`)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase
+      .from("bedside_instructions")
+      .select("patient_id, language, status, approved_by")
+      .in("status", ["stale", "approved"])
+      .not("approved_by", "is", null),
+    // Server-only metadata: strictly patient_id + expires_at (never token_hash).
+    admin
+      .from("bedside_links")
+      .select("patient_id, expires_at")
+      .is("revoked_at", null)
+      .gt("expires_at", nowIso),
+    smokeAudioPromise,
+  ]);
+
+  const activeLinks: Record<string, string> = {};
+  for (const row of activeLinkRows ?? []) {
+    const existing = activeLinks[row.patient_id];
+    if (!existing || Date.parse(row.expires_at) > Date.parse(existing)) {
+      activeLinks[row.patient_id] = row.expires_at;
+    }
+  }
 
   const approvedGuideKeys = new Set(
     (guideRows ?? [])
@@ -86,6 +107,7 @@ export default async function DoctorPage({
           patients={patients ?? []}
           orders={orders ?? []}
           staleGuides={staleGuides ?? []}
+          activeLinks={activeLinks}
           demoMode={isDemoMode()}
         />
 

@@ -105,6 +105,7 @@ interface DoctorWorkspaceProps {
   patients: DoctorPatient[];
   orders: DoctorOrder[];
   staleGuides?: DoctorStaleGuide[];
+  activeLinks?: Record<string, string>;
   demoMode?: boolean;
 }
 
@@ -125,6 +126,7 @@ export function DoctorWorkspace({
   patients,
   orders,
   staleGuides = [],
+  activeLinks = {},
   demoMode = false,
 }: DoctorWorkspaceProps) {
   const router = useRouter();
@@ -670,6 +672,7 @@ export function DoctorWorkspace({
           key={`qr-${selectedPatient.id}`}
           patientId={selectedPatient.id}
           bedNumber={selectedPatient.bed_number}
+          initialExpiresAt={activeLinks[selectedPatient.id] ?? null}
         />
       </div>
 
