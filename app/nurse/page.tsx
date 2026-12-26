@@ -56,7 +56,7 @@ export default async function NursePage() {
     supabase
       .from("patients")
       .select(
-        "id, clinical_notes(id, author_id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, created_at)",
+        "id, clinical_notes(id, author_id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, ai_feedback, ai_feedback_at, created_at)",
       )
       .eq("status", "admitted")
       .order("bed_number")

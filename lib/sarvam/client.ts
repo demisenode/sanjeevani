@@ -255,6 +255,40 @@ export async function synthesizeSpeechWav(input: {
   return concatWavBuffers(buffers);
 }
 
+export async function chatCompletionJson<T>(input: {
+  systemPrompt: string;
+  userPrompt: string;
+  jsonSchema: {
+    name: string;
+    strict: boolean;
+    schema: Record<string, unknown>;
+  };
+  maxTokens?: number;
+}): Promise<T> {
+  const sarvam = getClient();
+  const response = await withSarvamRetry(() =>
+    sarvam.chat.completionsV2({
+      model: "sarvam-105b-conversations",
+      messages: [
+        { role: "system", content: input.systemPrompt },
+        { role: "user", content: input.userPrompt },
+      ],
+      max_tokens: input.maxTokens ?? 512,
+      response_format: {
+        type: "json_schema",
+        json_schema: input.jsonSchema,
+      },
+    }),
+  );
+
+  const content = response.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || content.trim().length === 0) {
+    throw new Error("Sarvam chat completion returned empty content.");
+  }
+
+  return JSON.parse(content) as T;
+}
+
 export async function runTriageDecision(
   approvedLines: string[],
   questionEn: string,
