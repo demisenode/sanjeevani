@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useState, useTransition } from "react";
+import { memo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -75,11 +75,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   const [onlyWithNotes, setOnlyWithNotes] = useState(false);
   const [feedbackByNoteId, setFeedbackByNoteId] = useState<Record<string, ClinicalNoteFeedback>>({});
 
-  useEffect(() => {
-    setExtraNotes([]);
-    setNextCursor(notes && notes.length >= 10 ? notes[notes.length - 1]?.created_at ?? null : null);
-    setDraftFeedback(null);
-  }, [patient.id, notes]);
+  const effectiveCursor =
+    extraNotes.length > 0
+      ? nextCursor
+      : notes && notes.length >= 10
+        ? (notes[notes.length - 1]?.created_at ?? null)
+        : null;
 
   const {
     register,
@@ -217,13 +218,13 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   }
 
   async function handleLoadMore() {
-    if (!nextCursor || loadingMore) return;
+    if (!effectiveCursor || loadingMore) return;
     setLoadingMore(true);
     try {
       const params = new URLSearchParams({
         patientId: patient.id,
         limit: "10",
-        cursor: nextCursor,
+        cursor: effectiveCursor,
       });
       if (onlyWithNotes) params.set("onlyWithNotes", "true");
       const response = await fetch(`/api/clinical-notes?${params.toString()}`);
@@ -583,7 +584,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                   );
                 })}
               </ul>
-              {nextCursor ? (
+              {effectiveCursor ? (
                 <Button
                   type="button"
                   variant="outline"
