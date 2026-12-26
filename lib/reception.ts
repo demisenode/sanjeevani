@@ -4,6 +4,11 @@ import { isActiveOrderStatus } from "./orders";
 
 export const RECEPTION_HOME = "/reception";
 
+export function firstRelated<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
 export const QUERY_CATEGORIES = [
   "general",
   "admission",

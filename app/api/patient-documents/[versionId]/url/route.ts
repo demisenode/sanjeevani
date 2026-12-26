@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseUuidParam, requireStaffRole } from "@/lib/api";
+import { SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
 import { PATIENT_DOCUMENTS_BUCKET } from "@/lib/documents";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -33,7 +34,7 @@ export async function GET(
 
   const { data: signed, error: signError } = await supabase.storage
     .from(PATIENT_DOCUMENTS_BUCKET)
-    .createSignedUrl(version.storage_path, 600);
+    .createSignedUrl(version.storage_path, SIGNED_URL_TTL_SECONDS);
   if (signError || !signed?.signedUrl) {
     console.error("[api/patient-documents/url] sign failed:", signError);
     return NextResponse.json({ error: "Could not open document." }, { status: 500 });

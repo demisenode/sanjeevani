@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { PATIENT_DOCUMENTS_BUCKET } from "./constants";
 
-export const PATIENT_DOCUMENTS_BUCKET = "patient-documents";
+export { PATIENT_DOCUMENTS_BUCKET };
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 export const DOCUMENT_CATEGORIES = [

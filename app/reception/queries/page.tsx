@@ -3,12 +3,8 @@ import {
   type QueryAdmissionOption,
   type ReceptionQueryRow,
 } from "@/components/reception/reception-queries";
+import { firstRelated } from "@/lib/reception";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-function firstRelated<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  return Array.isArray(value) ? (value[0] ?? null) : value;
-}
 
 export default async function ReceptionQueriesPage() {
   const supabase = await createSupabaseServerClient();

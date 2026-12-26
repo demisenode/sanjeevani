@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { parseJsonBody, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
-import { PATIENT_DOCUMENTS_BUCKET, uploadIntentSchema } from "@/lib/documents";
+import {
+  MAX_DOCUMENT_BYTES,
+  PATIENT_DOCUMENTS_BUCKET,
+  uploadIntentSchema,
+} from "@/lib/documents";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
       signedUrl: signed.signedUrl,
       token: signed.token,
       mimeType: input.mimeType,
-      maxBytes: 10 * 1024 * 1024,
+      maxBytes: MAX_DOCUMENT_BYTES,
     },
     { status: 201 },
   );

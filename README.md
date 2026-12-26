@@ -212,7 +212,8 @@ All seeded accounts and patients are **invented demo data**.
 | --- | --- | --- |
 | Doctor | `doctor@sanjeevani.demo` | `/doctor` |
 | Nurse | `nurse@sanjeevani.demo` | `/nurse` |
-| Dispensary | `dispensary@sanjeevani.demo` | `/dispensary` |`n| Receptionist | `receptionist@sanjeevani.demo` | `/reception` |
+| Dispensary | `dispensary@sanjeevani.demo` | `/dispensary` |
+| Receptionist | `receptionist@sanjeevani.demo` | `/reception` |
 
 Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (bn-IN), `104` (te-IN), `105` (hi-IN).
 

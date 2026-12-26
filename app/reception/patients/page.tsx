@@ -1,10 +1,6 @@
 import { ReceptionPatients, type ReceptionAdmission } from "@/components/reception/reception-patients";
+import { firstRelated } from "@/lib/reception";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-function firstRelated<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  return Array.isArray(value) ? (value[0] ?? null) : value;
-}
 
 export default async function ReceptionPatientsPage() {
   const supabase = await createSupabaseServerClient();
@@ -24,7 +20,9 @@ export default async function ReceptionPatientsPage() {
       supabase.from("ward_beds").select("id, label").eq("active", true).order("label"),
       supabase
         .from("patient_documents")
-        .select("admission_id, category, patient_document_versions(id, upload_status)"),
+        .select(
+          "admission_id, category, patient_document_versions(id, upload_status, verification_status, voided_at)",
+        ),
     ]);
 
   const readyCategoriesByAdmission: Record<string, string[]> = {};
@@ -34,7 +32,16 @@ export default async function ReceptionPatientsPage() {
       : doc.patient_document_versions
         ? [doc.patient_document_versions]
         : [];
-    if (!versions.some((version) => (version.upload_status ?? "ready") === "ready")) continue;
+    if (
+      !versions.some(
+        (version) =>
+          (version.upload_status ?? "ready") === "ready" &&
+          version.verification_status === "verified" &&
+          !version.voided_at,
+      )
+    ) {
+      continue;
+    }
     const list = readyCategoriesByAdmission[doc.admission_id] ?? [];
     list.push(doc.category);
     readyCategoriesByAdmission[doc.admission_id] = list;
