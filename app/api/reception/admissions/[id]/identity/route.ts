@@ -44,6 +44,7 @@ export async function POST(
     p_attendant_name: input.attendantName ?? null,
     p_attendant_phone: input.attendantPhone ?? null,
     p_language: input.language,
+    p_admission: parsedId.id,
   });
   if (error) {
     return safeRpcErrorResponse(

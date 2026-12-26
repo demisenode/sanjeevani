@@ -5,6 +5,7 @@ import {
   safeRpcErrorResponse,
 } from "@/lib/api";
 import {
+  MAX_DOCUMENT_BYTES,
   PATIENT_DOCUMENTS_BUCKET,
   finalizeDocumentSchema,
   validateUploadedDocument,
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
   let validation: ReturnType<typeof validateUploadedDocument>;
   if (downloadError || !blob) {
     validation = { ok: false, reason: "Uploaded file was not found in storage." };
+  } else if (blob.size > MAX_DOCUMENT_BYTES) {
+    validation = { ok: false, reason: "File exceeds the 10 MB limit." };
   } else {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     validation = validateUploadedDocument({

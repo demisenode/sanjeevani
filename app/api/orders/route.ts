@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
+import {
+  parseJsonBody,
+  requireActiveClinicalAdmission,
+  requireStaffRole,
+  safeRpcErrorResponse,
+} from "@/lib/api";
 import { createOrderSchema, findOrderWarnings } from "@/lib/orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -16,33 +21,9 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: admission, error: admissionError } = await supabase
-    .from("admissions")
-    .select("id, status, allergies, clinically_cleared_at, discharge_ready_at")
-    .eq("id", input.admissionId)
-    .single();
-
-  if (admissionError || !admission) {
-    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
-  }
-  if (admission.status !== "admitted") {
-    return NextResponse.json(
-      { error: "Orders can only be created for admitted patients." },
-      { status: 409 },
-    );
-  }
-  if (!admission.clinically_cleared_at) {
-    return NextResponse.json(
-      { error: "Doctor or nurse must verify allergies and diagnosis before orders can be created." },
-      { status: 409 },
-    );
-  }
-  if (admission.discharge_ready_at) {
-    return NextResponse.json(
-      { error: "Admission is ready for discharge. Withdraw discharge readiness to add orders." },
-      { status: 409 },
-    );
-  }
+  const gate = await requireActiveClinicalAdmission(supabase, input.admissionId, "Orders");
+  if (gate.error) return gate.error;
+  const { admission } = gate;
 
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")

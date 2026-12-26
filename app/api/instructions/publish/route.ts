@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { parseJsonBody, requireActiveClinicalAdmission, requireStaffRole } from "@/lib/api";
 import {
   draftSourceMatchesActiveOrders,
   publishInstructionSchema,
@@ -28,32 +28,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Instruction draft not found." }, { status: 404 });
   }
 
-  const { data: admission, error: admissionError } = await supabase
-    .from("admissions")
-    .select("id, status, clinically_cleared_at, discharge_ready_at")
-    .eq("id", row.admission_id)
-    .single();
-  if (admissionError || !admission) {
-    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
-  }
-  if (admission.status !== "admitted") {
-    return NextResponse.json(
-      { error: "Instructions can only be published for admitted patients." },
-      { status: 409 },
-    );
-  }
-  if (!admission.clinically_cleared_at) {
-    return NextResponse.json(
-      { error: "Clinical clearance is required before publishing instructions." },
-      { status: 409 },
-    );
-  }
-  if (admission.discharge_ready_at) {
-    return NextResponse.json(
-      { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
-      { status: 409 },
-    );
-  }
+  const gate = await requireActiveClinicalAdmission(supabase, row.admission_id, "Instructions");
+  if (gate.error) return gate.error;
 
   const checksOk =
     Boolean(row.checks) &&

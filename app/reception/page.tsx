@@ -13,7 +13,7 @@ export default async function ReceptionHomePage() {
   ] = await Promise.all([
     supabase
       .from("admissions")
-      .select("id, discharge_ready_at, patients!inner(full_name), ward_beds!inner(label)")
+      .select("id, bed_id, discharge_ready_at, patients!inner(full_name), ward_beds!inner(label)")
       .eq("status", "admitted")
       .order("created_at"),
     supabase.from("ward_beds").select("id, label").eq("active", true),
@@ -26,7 +26,8 @@ export default async function ReceptionHomePage() {
   ]);
 
   const admittedCount = activeStays?.length ?? 0;
-  const availableBeds = Math.max(0, (activeBeds?.length ?? 0) - admittedCount);
+  const occupiedBedIds = new Set((activeStays ?? []).map((stay) => stay.bed_id));
+  const availableBeds = (activeBeds ?? []).filter((bed) => !occupiedBedIds.has(bed.id)).length;
   const dischargeReadyCount = (activeStays ?? []).filter(
     (stay) => stay.discharge_ready_at !== null,
   ).length;

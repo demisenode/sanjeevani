@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { parseJsonBody, requireActiveClinicalAdmission, requireStaffRole } from "@/lib/api";
 import { LANGUAGE_LABELS } from "@/lib/constants";
 import { isDemoMode } from "@/lib/env";
 import { draftInstructionSchema } from "@/lib/instructions";
@@ -39,33 +39,8 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: admission, error: admissionError } = await supabase
-    .from("admissions")
-    .select("id, status, clinically_cleared_at, discharge_ready_at")
-    .eq("id", admissionId)
-    .single();
-
-  if (admissionError || !admission) {
-    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
-  }
-  if (admission.status !== "admitted") {
-    return NextResponse.json(
-      { error: "Instructions can only be drafted for admitted patients." },
-      { status: 409 },
-    );
-  }
-  if (!admission.clinically_cleared_at) {
-    return NextResponse.json(
-      { error: "Clinical clearance is required before drafting instructions." },
-      { status: 409 },
-    );
-  }
-  if (admission.discharge_ready_at) {
-    return NextResponse.json(
-      { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
-      { status: 409 },
-    );
-  }
+  const gate = await requireActiveClinicalAdmission(supabase, admissionId, "Instructions");
+  if (gate.error) return gate.error;
 
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")

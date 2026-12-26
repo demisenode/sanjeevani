@@ -91,3 +91,52 @@ export function safeRpcErrorResponse(
   console.error(`[${logContext}] RPC failed:`, error);
   return NextResponse.json({ error: fallbackMessage }, { status: 500 });
 }
+
+export type ClinicalAdmissionGate = {
+  id: string;
+  status: string;
+  allergies: string[];
+  clinically_cleared_at: string | null;
+  discharge_ready_at: string | null;
+};
+
+export async function requireActiveClinicalAdmission(
+  supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createSupabaseServerClient>>,
+  admissionId: string,
+  actionLabel: string,
+): Promise<{ admission: ClinicalAdmissionGate; error: null } | { admission: null; error: NextResponse }> {
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
+    .select("id, status, allergies, clinically_cleared_at, discharge_ready_at")
+    .eq("id", admissionId)
+    .single();
+
+  if (admissionError || !admission) {
+    return { admission: null, error: NextResponse.json({ error: "Admission not found." }, { status: 404 }) };
+  }
+  if (admission.status !== "admitted") {
+    return {
+      admission: null,
+      error: NextResponse.json({ error: `${actionLabel} only allowed for admitted patients.` }, { status: 409 }),
+    };
+  }
+  if (!admission.clinically_cleared_at) {
+    return {
+      admission: null,
+      error: NextResponse.json(
+        { error: "Clinical clearance is required before continuing." },
+        { status: 409 },
+      ),
+    };
+  }
+  if (admission.discharge_ready_at) {
+    return {
+      admission: null,
+      error: NextResponse.json(
+        { error: "Admission is ready for discharge. Withdraw discharge readiness first." },
+        { status: 409 },
+      ),
+    };
+  }
+  return { admission: admission as ClinicalAdmissionGate, error: null };
+}
