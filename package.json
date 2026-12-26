@@ -13,12 +13,18 @@
     "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.36",
+    "@astryxdesign/core": "^0.7.36",
+    "@astryxdesign/theme-neutral": "^0.7.36",
     "@hookform/resolvers": "^7.0.29",
+    "@stylexjs/stylex": "^0.19.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "animejs": "^5.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.0.0",
+    "motion": "^15.0.3",
     "next": "^16.5.3",
     "qrcode.react": "^4.2.0",
     "radix-ui": "^1.9.1",

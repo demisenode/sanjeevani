@@ -47,6 +47,7 @@ supabase/migrations/
 # local root docs & private internal docs (kept off public repo)
 /AGENTS.md
 /DESIGN.md
+/docs/API_REFERENCE.md
 /docs/AUDIT_ISSUES.md
 /docs/IA_AND_PROGRESS.md
 /docs/MODULE_MIGRATION_PLAN.md
@@ -58,6 +59,9 @@ supabase/migrations/
 .agents/
 .claude/
 .cursor/
+.opencode/
+.stitch/
+/GEMINI.md
 skills-lock.json
 scripts/install-skills.sh
 
