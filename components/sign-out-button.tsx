@@ -33,9 +33,16 @@ export function SignOutButton() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={handleSignOut} disabled={loading}>
-      <LogOut className="h-4 w-4" aria-hidden="true" />
-      <span>{loading ? "Signing out..." : "Sign out"}</span>
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={handleSignOut}
+      disabled={loading}
+      className="min-h-[40px] border-border bg-surface px-3.5 text-xs font-semibold text-ink"
+    >
+      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="hidden sm:inline">{loading ? "Signing out..." : "Sign out"}</span>
+      <span className="sr-only sm:hidden">{loading ? "Signing out" : "Sign out"}</span>
     </Button>
   );
 }

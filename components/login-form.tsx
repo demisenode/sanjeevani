@@ -77,7 +77,6 @@ export function LoginForm() {
         return;
       }
 
-      // Routing hint only; server pages verify fresh role from staff_profiles.
       const metaRole = signInData.user?.app_metadata?.role;
       let role: unknown = isUserRole(metaRole) ? metaRole : null;
       if (!role) {
@@ -104,21 +103,19 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
+    <div className="paper-card w-full max-w-md space-y-6 p-6 sm:p-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="font-display text-3xl leading-tight font-semibold tracking-[-0.02em] text-ink">
           Sign in to {APP_NAME}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-sm text-muted-foreground">
           Use your ward staff account to continue.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isBusy}>
-        <div className="space-y-2">
-          <Label htmlFor="email" className="text-sm font-semibold text-ink">
-            Email
-          </Label>
+      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isBusy}>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             name="email"
@@ -130,17 +127,15 @@ export function LoginForm() {
             enterKeyHint="next"
             required
             disabled={isBusy}
-            className="h-13 text-base"
+            className="min-h-[52px]"
             placeholder="doctor@sanjeevani.demo"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="password" className="text-sm font-semibold text-ink">
-            Password
-          </Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Password</Label>
           <Input
             id="password"
             name="password"
@@ -149,25 +144,20 @@ export function LoginForm() {
             enterKeyHint="go"
             required
             disabled={isBusy}
-            className="h-13 text-base"
+            className="min-h-[52px]"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
 
         {error ? (
-          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
-            <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
+          <Alert variant="destructive">
+            <AlertDescription className="font-medium">{error}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="space-y-2.5">
-          <Button
-            type="submit"
-            size="lg"
-            className="h-14 w-full disabled:opacity-90"
-            disabled={isBusy}
-          >
+        <div className="space-y-2.5 pt-1">
+          <Button type="submit" size="lg" className="w-full" disabled={isBusy}>
             {activeCopy ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -185,7 +175,7 @@ export function LoginForm() {
                   className={`h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-[var(--ease-out)] ${activeCopy.progress}`}
                 />
               </div>
-              <p className="text-center text-xs font-medium text-brand">
+              <p className="text-center text-xs font-semibold text-brand">
                 {activeCopy.hint}
               </p>
             </div>
@@ -193,19 +183,20 @@ export function LoginForm() {
         </div>
       </form>
 
-      <div className="space-y-3 pt-2">
-        <Separator className="bg-border" />
+      <div className="space-y-3 pt-1">
+        <Separator className="bg-border-soft" />
         <p className="text-sm font-semibold text-ink">
-          Trying the demo? Tap a role to fill email &amp; password
+          Trying the demo? Tap a role to fill credentials
         </p>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           {DEMO_EMAILS.map((role) => (
             <Button
               key={role.label}
               type="button"
               variant="outline"
+              size="sm"
               disabled={isBusy}
-              className="h-12 border-border font-semibold text-ink"
+              className="min-h-12 font-semibold"
               onClick={() => {
                 setEmail(role.email);
                 setPassword(DEMO_PASSWORD);
@@ -217,10 +208,10 @@ export function LoginForm() {
         </div>
         <p className="text-xs text-muted-foreground">
           Demo password:{" "}
-          <code className="rounded bg-primary-soft px-1.5 py-0.5 font-semibold text-brand">
+          <code className="rounded-md bg-primary-soft px-1.5 py-0.5 font-mono font-semibold text-brand">
             {DEMO_PASSWORD}
           </code>{" "}
-          (invented prototype accounts only)
+          (invented accounts only)
         </p>
       </div>
     </div>
