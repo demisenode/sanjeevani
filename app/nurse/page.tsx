@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { type NurseClinicalNote } from "@/components/nurse-clinical-notes";
-import { NurseQuestionsInbox, type InboxQuestion } from "@/components/nurse-questions-inbox";
+import { type InboxQuestion } from "@/components/nurse-questions-inbox";
 import { NurseWorkspace, type NurseDose } from "@/components/nurse-workspace";
 import { StaffShell } from "@/components/staff-shell";
 import { roleHomePath } from "@/lib/auth";
@@ -116,14 +116,12 @@ export default async function NursePage() {
 
   return (
     <StaffShell role={session.role} fullName={session.fullName}>
-      <div className="space-y-6">
-        <NurseWorkspace
-          patients={patients ?? []}
-          doses={doses}
-          clinicalNotesByPatient={clinicalNotesByPatient}
-        />
-        <NurseQuestionsInbox questions={questions} />
-      </div>
+      <NurseWorkspace
+        patients={patients ?? []}
+        doses={doses}
+        clinicalNotesByPatient={clinicalNotesByPatient}
+        questions={questions}
+      />
     </StaffShell>
   );
 }

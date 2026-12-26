@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
   AlertOctagon,
@@ -11,14 +12,17 @@ import {
   Radio,
   Search,
 } from "lucide-react";
+import { Medallion } from "@/components/medallion";
+import { PRANA_EASE_OUT } from "@/components/motion-provider";
+import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { formatDateTimeIST, formatFoodTiming } from "@/lib/orders";
+import { cn } from "@/lib/utils";
 
 export interface DispensaryOrder {
   id: string;
@@ -56,25 +60,25 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
 
   const normalizedQuery = query.trim().toLowerCase();
 
-  const matchesQuery = (order: DispensaryOrder) => {
-    if (!normalizedQuery) return true;
-    return (
-      order.bed_number.toLowerCase().includes(normalizedQuery) ||
-      order.uhid.toLowerCase().includes(normalizedQuery) ||
-      order.drug_name.toLowerCase().includes(normalizedQuery)
-    );
-  };
+  const matchesQuery = useMemo(() => {
+    return (order: DispensaryOrder) => {
+      if (!normalizedQuery) return true;
+      return (
+        order.bed_number.toLowerCase().includes(normalizedQuery) ||
+        order.uhid.toLowerCase().includes(normalizedQuery) ||
+        order.drug_name.toLowerCase().includes(normalizedQuery)
+      );
+    };
+  }, [normalizedQuery]);
 
   const pendingOrders = useMemo(
     () => orders.filter((o) => o.status === "prescribed" && matchesQuery(o)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orders, normalizedQuery],
+    [orders, matchesQuery],
   );
 
   const dispensedOrders = useMemo(
     () => orders.filter((o) => o.status === "dispensed" && matchesQuery(o)).slice(0, 12),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orders, normalizedQuery],
+    [orders, matchesQuery],
   );
 
   async function handleDispense(order: DispensaryOrder, event?: FormEvent<HTMLFormElement>) {
@@ -124,16 +128,18 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Dispensary counter</h1>
+          <h1 className="font-display text-3xl leading-tight font-semibold tracking-[-0.025em] text-ink">
+            Dispensary counter
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Search by bed or UHID, verify collector name, and hand over prescribed medicines.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="prescribed" className="gap-1.5 px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="prescribed" className="px-3 py-1.5 font-mono tabular-nums">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             {orders.filter((o) => o.status === "prescribed").length} waiting
           </Badge>
@@ -145,7 +151,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
                   ? "overdue"
                   : "neutral"
             }
-            className="gap-1.5 px-3 py-1.5"
+            className="px-3 py-1.5"
           >
             <Radio className="h-3.5 w-3.5" aria-hidden="true" />
             {realtimeStatus === "connected"
@@ -159,7 +165,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
 
       <div className="relative max-w-md">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
@@ -167,7 +173,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search bed number (e.g. 102) or UHID..."
-          className="h-12 border-border bg-white pl-11 text-base text-ink"
+          className="min-h-[52px] rounded-full pl-11"
           aria-label="Search pending orders by bed number or UHID"
           enterKeyHint="search"
           autoComplete="off"
@@ -177,8 +183,8 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
       </div>
 
       {error ? (
-        <Alert className="border-danger-border bg-danger-bg text-danger-ink">
-          <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
+        <Alert variant="destructive">
+          <AlertDescription className="font-medium">{error}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -189,87 +195,102 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         </Alert>
       ) : null}
 
-      <Card className="border-border">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Pending prescriptions</CardTitle>
+          <CardTitle>Pending prescriptions</CardTitle>
           <CardDescription>
-            Collector name is required before marking an order dispensed.
+            Collector name is required before handing over an order.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {pendingOrders.length > 0 ? (
-            <ul className="space-y-4">
-              {pendingOrders.map((order) => (
-                <li
-                  key={order.id}
-                  className="flex flex-col gap-4 rounded-[14px] border border-border bg-white p-4 lg:flex-row lg:items-center"
-                >
-                  <div className="flex min-h-20 w-24 max-w-full shrink-0 flex-col items-center justify-center rounded-[12px] bg-warn-bg px-2 text-center text-warn-ink">
-                    <span className="text-2xl leading-none font-bold tabular-nums [overflow-wrap:anywhere]">
-                      {order.bed_number}
-                    </span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      Waiting
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-lg font-bold [overflow-wrap:anywhere] text-ink">
-                      {order.drug_name} {order.dose}
-                    </p>
-                    <p className="text-sm font-semibold text-ink tabular-nums">
-                      Hand over {order.days * order.times.length}{" "}
-                      {order.days * order.times.length === 1 ? "dose" : "doses"}
-                    </p>
-                    <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
-                      {order.route} · {order.times.join(", ")} · {formatFoodTiming(order.food)} ·{" "}
-                      {order.days} {order.days === 1 ? "day" : "days"} · UHID {order.uhid}
-                    </p>
-                    {order.allergies.length > 0 ? (
-                      <div className="pt-1">
-                        <Badge variant="overdue" className="gap-1">
-                          <AlertOctagon className="h-3 w-3" aria-hidden="true" />
-                          Allergy: {order.allergies.join(", ")}
+            <ul className="space-y-3">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {pendingOrders.map((order) => {
+                  const hasAllergy = order.allergies.length > 0;
+                  const totalDoses = order.days * order.times.length;
+                  return (
+                    <motion.li
+                      key={order.id}
+                      layout="position"
+                      initial={{ opacity: 0, transform: "translateY(6px)" }}
+                      animate={{ opacity: 1, transform: "translateY(0px)" }}
+                      exit={{ opacity: 0, transform: "scale(0.97)" }}
+                      transition={{ duration: 0.2, ease: PRANA_EASE_OUT }}
+                      className={cn(
+                        "flex flex-col gap-4 rounded-[18px] border p-4 lg:flex-row lg:items-center",
+                        hasAllergy
+                          ? "border-danger-border bg-danger-wash"
+                          : "border-border-soft bg-canvas",
+                      )}
+                    >
+                      <div className="flex shrink-0 items-center gap-3 lg:flex-col lg:items-start lg:gap-1.5">
+                        <Medallion
+                          label={order.bed_number}
+                          tone={hasAllergy ? "overdue" : "waiting"}
+                          className="h-12 min-w-[68px] text-xl"
+                        />
+                        <Badge variant="prescribed">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          Waiting
                         </Badge>
                       </div>
-                    ) : null}
-                  </div>
 
-                  <form
-                    onSubmit={(e) => void handleDispense(order, e)}
-                    className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:items-end"
-                  >
-                    <div className="flex-1 space-y-1 lg:w-52">
-                      <Label htmlFor={`collector-${order.id}`} className="text-xs font-semibold">
-                        Collector name
-                      </Label>
-                      <Input
-                        id={`collector-${order.id}`}
-                        placeholder="e.g. Ward boy Ravi"
-                        className="h-12 border-border text-base"
-                        autoComplete="off"
-                        enterKeyHint="done"
-                        value={collectors[order.id] ?? ""}
-                        onChange={(e) =>
-                          setCollectors((prev) => ({ ...prev, [order.id]: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      className="h-[52px] px-5"
-                      disabled={submittingId === order.id}
-                    >
-                      <Pill className="h-4 w-4" aria-hidden="true" />
-                      {submittingId === order.id ? "Saving..." : "Mark dispensed"}
-                    </Button>
-                  </form>
-                </li>
-              ))}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="font-display text-xl font-semibold [overflow-wrap:anywhere] text-ink">
+                          {order.drug_name} {order.dose}
+                        </p>
+                        <p className="text-sm font-bold text-brand tabular-nums">
+                          Hand over {totalDoses} {totalDoses === 1 ? "dose" : "doses"}
+                        </p>
+                        <p className="font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
+                          {order.route} · {order.times.join(", ")} · {formatFoodTiming(order.food)} ·{" "}
+                          {order.days} {order.days === 1 ? "day" : "days"} · UHID {order.uhid}
+                        </p>
+                        {hasAllergy ? (
+                          <div className="pt-1">
+                            <Badge variant="overdue">
+                              <AlertOctagon className="h-3 w-3" aria-hidden="true" />
+                              Allergy: {order.allergies.join(", ")}
+                            </Badge>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => void handleDispense(order, e)}
+                        className="flex w-full flex-col gap-2 sm:flex-row sm:items-end lg:w-auto"
+                      >
+                        <div className="flex-1 space-y-1.5 lg:w-52">
+                          <Label htmlFor={`collector-${order.id}`}>Collector name</Label>
+                          <Input
+                            id={`collector-${order.id}`}
+                            placeholder="e.g. Ward boy Ravi"
+                            autoComplete="off"
+                            enterKeyHint="done"
+                            value={collectors[order.id] ?? ""}
+                            onChange={(e) =>
+                              setCollectors((prev) => ({ ...prev, [order.id]: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <Button
+                          type="submit"
+                          size="lg"
+                          disabled={submittingId === order.id}
+                          className="shrink-0"
+                        >
+                          <Pill className="h-4 w-4" aria-hidden="true" />
+                          {submittingId === order.id ? "Saving..." : "Mark dispensed"}
+                        </Button>
+                      </form>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
             </ul>
           ) : (
-            <Alert className="border-border bg-primary-soft">
+            <Alert className="border-border-soft bg-primary-soft">
               <AlertTitle>
                 {normalizedQuery ? "No matching pending orders" : "No pending prescriptions"}
               </AlertTitle>
@@ -283,9 +304,9 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         </CardContent>
       </Card>
 
-      <Card className="border-border">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Recently dispensed</CardTitle>
+          <CardTitle>Recently dispensed</CardTitle>
           <CardDescription>Handed over to ward staff for bedside administration.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -294,18 +315,21 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
               {dispensedOrders.map((order) => (
                 <li
                   key={order.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-white px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border-soft bg-canvas px-4 py-3"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">
-                      Bed {order.bed_number} - {order.drug_name} {order.dose}
-                    </p>
-                    <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
-                      UHID {order.uhid} · Collected by {order.collected_by_name ?? "-"}
-                      {order.dispensed_at ? ` · ${formatDateTimeIST(order.dispensed_at)} IST` : ""}
-                    </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Medallion label={order.bed_number} tone="ready" className="h-10 min-w-[50px] text-sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">
+                        {order.drug_name} {order.dose}
+                      </p>
+                      <p className="font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
+                        UHID {order.uhid} · Collected by {order.collected_by_name ?? "-"}
+                        {order.dispensed_at ? ` · ${formatDateTimeIST(order.dispensed_at)} IST` : ""}
+                      </p>
+                    </div>
                   </div>
-                  <Badge variant="dispensed" className="shrink-0 gap-1">
+                  <Badge variant="dispensed" className="shrink-0">
                     <Pill className="h-3 w-3 shrink-0" aria-hidden="true" />
                     Dispensed
                   </Badge>

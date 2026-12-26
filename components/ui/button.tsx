@@ -4,20 +4,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "pressable inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
+  "pressable inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        secondary: "bg-primary-soft text-brand hover:bg-primary-soft-hover",
-        outline: "border-[1.5px] border-primary bg-surface text-primary hover:bg-primary-soft",
-        ghost: "text-ink hover:bg-primary-soft",
+        default: "prana-hover-tulsi bg-primary text-primary-foreground",
+        secondary: "bg-primary-soft text-brand prana-hover-surface",
+        outline:
+          "prana-hover-surface border-[1.5px] border-border bg-surface text-ink",
+        ghost: "prana-hover-surface text-ink",
         destructive: "bg-danger-solid text-white hover:bg-danger-ink",
       },
       size: {
-        default: "min-h-12 px-4 py-2",
-        sm: "min-h-11 px-3 text-sm",
-        lg: "min-h-14 px-6 text-lg",
+        default: "min-h-[50px] px-5 py-2",
+        sm: "min-h-[44px] px-4 text-sm",
+        lg: "min-h-[54px] px-6 text-base",
+        icon: "h-12 w-12 p-0",
       },
     },
     defaultVariants: {

@@ -254,12 +254,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
     : null;
 
   return (
-    <Card className="border-border">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2">
+              <Activity className="h-5 w-5 text-brand" aria-hidden="true" />
               Vitals &amp; handoff note — Bed {patient.bed_number}
             </CardTitle>
             <CardDescription className="mt-1">
@@ -267,7 +267,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               live for staff via Realtime.
             </CardDescription>
           </div>
-          {notes && <Badge variant="neutral">{notes.length} recent</Badge>}
+          {notes && <Badge variant="neutral" className="font-mono tabular-nums">{notes.length} recent</Badge>}
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -466,9 +466,9 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
           </div>
         </form>
 
-        <div className="space-y-2.5 border-t border-border pt-4">
+        <div className="space-y-2.5 border-t border-border-soft pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+            <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
               <ClipboardList className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Note history for Bed {patient.bed_number}
             </h3>
@@ -521,14 +521,14 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                   return (
                     <li
                       key={note.id}
-                      className="space-y-2 rounded-[14px] border border-border bg-white p-4"
+                      className="space-y-2 rounded-[16px] border border-border-soft bg-canvas p-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere] text-ink">
+                        <span className="min-w-0 text-sm font-bold [overflow-wrap:anywhere] text-ink">
                           {note.author_name}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground tabular-nums">
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
                             {formatDateTimeIST(note.created_at)} IST
                           </span>
                           {!noteFeedback ? (
@@ -538,12 +538,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                               size="sm"
                               disabled={reviewingNoteId === note.id}
                               onClick={() => handleReviewSavedNote(note)}
-                              className="min-h-9 gap-1 px-2.5 text-xs"
+                              className="min-h-9 gap-1 bg-surface px-2.5 text-xs"
                             >
                               {reviewingNoteId === note.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
+                                <Sparkles className="h-3 w-3 text-brand" aria-hidden="true" />
                               )}
                               Review with AI
                             </Button>
@@ -553,7 +553,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                       {vitalItems.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {vitalItems.map((item) => (
-                            <Badge key={item} variant="dispensed">
+                            <Badge key={item} variant="dispensed" className="font-mono tabular-nums">
                               {item}
                             </Badge>
                           ))}
