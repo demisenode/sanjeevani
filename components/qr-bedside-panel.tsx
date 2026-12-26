@@ -188,8 +188,8 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
 
         {url ? (
           <div className="enter-rise flex flex-wrap items-center gap-5 rounded-[18px] border border-border-soft bg-canvas p-4">
-            <div className="rounded-[14px] border border-border bg-white p-3">
-              <QRCodeSVG value={url} size={132} fgColor="#16241E" />
+            <div className="rounded-[14px] border border-border bg-white p-3 text-ink">
+              <QRCodeSVG value={url} size={132} fgColor="currentColor" />
             </div>
             <div className="min-w-[220px] flex-1 space-y-2">
               <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">

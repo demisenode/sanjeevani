@@ -107,7 +107,7 @@ export function ActiveOrdersList({
                       </AlertDialog.Trigger>
                       <AlertDialog.Portal>
                         <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/45" />
-                        <AlertDialog.Content className="dialog-motion fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-[22px] border border-border bg-surface p-6 shadow-[0_18px_48px_rgba(22,36,30,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <AlertDialog.Content className="dialog-motion prana-shadow-dialog fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-[22px] border border-border bg-surface p-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                           <AlertDialog.Title className="font-display text-xl font-semibold [overflow-wrap:anywhere] text-ink">
                             Stop {orderLabel} for Bed {bedNumber}?
                           </AlertDialog.Title>

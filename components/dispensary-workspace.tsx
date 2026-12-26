@@ -259,7 +259,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
 
                       <form
                         onSubmit={(e) => void handleDispense(order, e)}
-                        className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:items-end"
+                        className="flex w-full flex-col gap-2 sm:flex-row sm:items-end lg:w-auto"
                       >
                         <div className="flex-1 space-y-1.5 lg:w-52">
                           <Label htmlFor={`collector-${order.id}`}>Collector name</Label>

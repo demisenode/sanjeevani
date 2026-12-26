@@ -230,14 +230,10 @@ function AudioAnswerPlayerInner({
                   className={cn(
                     "h-2 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2",
                     isHero
-                      ? "bg-white/25 accent-white focus-visible:outline-white"
-                      : "bg-border accent-primary focus-visible:outline-ring",
+                      ? "prana-seek-hero accent-white focus-visible:outline-white"
+                      : "prana-seek-compact accent-primary focus-visible:outline-ring",
                   )}
-                  style={{
-                    background: isHero
-                      ? `linear-gradient(to right, rgba(255,253,249,0.95) ${progressPct}%, rgba(255,255,255,0.25) ${progressPct}%)`
-                      : `linear-gradient(to right, var(--primary) ${progressPct}%, var(--border) ${progressPct}%)`,
-                  }}
+                  style={{ "--seek-pct": `${progressPct}%` } as React.CSSProperties}
                 />
               </div>
               <div

@@ -475,7 +475,7 @@ export function FamilyBedsideView({
       {/* Soft scroll-fade scrim + fixed bottom Ask bar */}
       <div className="dock-scrim" aria-hidden="true" />
       <div className="fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-        <div className="mx-auto flex w-full max-w-md items-center gap-2 rounded-full border border-border bg-surface/94 p-2 shadow-[0_12px_34px_rgba(22,36,30,0.14)] backdrop-blur-[18px]">
+        <div className="prana-shadow-dock mx-auto flex w-full max-w-md items-center gap-2 rounded-full border border-border bg-surface/94 p-2 backdrop-blur-[18px]">
           <Button
             type="button"
             disabled={asking}

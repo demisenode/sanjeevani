@@ -74,7 +74,7 @@ export function FloatingBedDock({
         id="bottom-dock"
         aria-label="Bed switcher and primary order actions"
         className={cn(
-          "fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex w-[min(1096px,calc(100%-24px))] -translate-x-1/2 flex-wrap items-center justify-between gap-2.5 rounded-[26px] border border-border bg-surface/92 px-3 py-2.5 shadow-[0_12px_34px_rgba(22,36,30,0.14),0_2px_6px_rgba(22,36,30,0.06)] backdrop-blur-[18px] backdrop-saturate-[150%] md:flex-nowrap md:rounded-full",
+          "prana-shadow-dock fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex w-[min(1096px,calc(100%-24px))] -translate-x-1/2 flex-wrap items-center justify-between gap-2.5 rounded-[26px] border border-border bg-surface/92 px-3 py-2.5 backdrop-blur-[18px] backdrop-saturate-[150%] md:flex-nowrap md:rounded-full",
           leftHand && "md:flex-row-reverse",
         )}
       >

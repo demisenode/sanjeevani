@@ -189,7 +189,7 @@ export function VoiceOrderDictation({
 
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/40" />
-        <Dialog.Content className="sheet-motion fixed bottom-0 left-1/2 z-50 w-[min(740px,100%)] -translate-x-1/2 rounded-t-[28px] border-t border-border bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))] shadow-[0_-18px_48px_rgba(22,36,30,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Dialog.Content className="sheet-motion prana-shadow-sheet fixed bottom-0 left-1/2 z-50 w-[min(740px,100%)] -translate-x-1/2 rounded-t-[28px] border-t border-border bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
 
           <div className="flex items-start justify-between gap-3">
