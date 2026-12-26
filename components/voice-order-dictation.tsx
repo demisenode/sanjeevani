@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Mic, Sparkles, Square, X } from "lucide-react";
+import { ClipboardList, Loader2, Mic, Square, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,16 +129,16 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
   const busy = phase !== "idle";
 
   return (
-    <div className="space-y-3 rounded-[14px] border border-[#CBD5E1] bg-[#EEF2F6] p-4">
+    <div className="space-y-3 rounded-[14px] border border-border bg-canvas p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-[#0F172A]">Voice order dictation</span>
-            <Badge variant="neutral" className="bg-white text-xs text-[#475569]">
+            <span className="text-sm font-bold text-ink">Voice order dictation</span>
+            <Badge variant="neutral" className="bg-white text-xs text-muted-foreground">
               Saaras v4 + Sarvam 105B
             </Badge>
           </div>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-muted-foreground">
             Speak up to {MAX_RECORDING_SECONDS}s (English or Hinglish). Extracted values are always a draft for your review.
           </p>
         </div>
@@ -149,7 +149,7 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
               type="button"
               disabled={busy}
               onClick={startRecording}
-              className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-base font-semibold text-white hover:bg-[#094A8C]"
+              className="h-[52px] gap-2 px-5"
             >
               {busy ? (
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -166,8 +166,9 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
             <>
               <Button
                 type="button"
+                variant="destructive"
                 onClick={stopRecording}
-                className="h-[52px] gap-2 rounded-[10px] bg-[#B91C1C] px-5 text-base font-semibold text-white hover:bg-[#991B1B]"
+                className="h-[52px] gap-2 px-5 tabular-nums"
               >
                 <Square className="h-4 w-4 fill-current" aria-hidden="true" />
                 Stop ({elapsedSeconds}s / {MAX_RECORDING_SECONDS}s)
@@ -176,7 +177,7 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
                 type="button"
                 variant="outline"
                 onClick={cancelRecording}
-                className="h-[52px] gap-1.5 rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A]"
+                className="h-[52px] gap-1.5 border-border bg-white px-4"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
                 Cancel
@@ -187,14 +188,14 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
       </div>
 
       {transcript || error ? (
-        <div className="space-y-2">
+        <div className="enter-rise space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Textarea
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               rows={2}
               placeholder="Or type/edit transcript here (e.g. Paracetamol 500 mg oral twice a day after food for 5 days)"
-              className="min-h-[56px] flex-1 rounded-[10px] border-[#CBD5E1] bg-white text-sm text-[#0F172A]"
+              className="min-h-[56px] flex-1 border-border bg-white text-base text-ink"
               aria-label="Dictation transcript"
             />
             <Button
@@ -202,9 +203,9 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
               variant="outline"
               disabled={busy || recording || !transcript.trim()}
               onClick={() => void extractFromTranscript(transcript)}
-              className="h-[52px] gap-1.5 rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0B5CAD] hover:bg-[#E8F1FA]"
+              className="h-[52px] gap-1.5 border-border bg-white px-4 text-primary"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
               Fill draft
             </Button>
           </div>
@@ -212,11 +213,11 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
       ) : null}
 
       {error ? (
-        <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-          <AlertTitle className="text-sm font-bold text-[#991B1B]">
+        <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+          <AlertTitle className="text-sm font-bold text-danger-ink">
             Voice extraction unavailable — manual entry still works
           </AlertTitle>
-          <AlertDescription className="text-sm text-[#991B1B]">{error}</AlertDescription>
+          <AlertDescription className="text-sm text-danger-ink">{error}</AlertDescription>
         </Alert>
       ) : null}
     </div>

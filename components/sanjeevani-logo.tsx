@@ -28,7 +28,7 @@ export function SanjeevaniLogo({
     return (
       <div
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F3D6E]",
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand",
           tileClassName,
         )}
       >

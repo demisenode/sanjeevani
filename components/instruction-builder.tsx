@@ -163,7 +163,7 @@ export function InstructionBuilder({
     draft !== null && draft.checks.ok && draft.status === "draft" && !publishedAt;
 
   return (
-    <Card className="border-[#CBD5E1]">
+    <Card className="border-border">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -216,27 +216,27 @@ export function InstructionBuilder({
             >
               <Select.Trigger
                 id="instructionLang"
-                className="flex h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+                className="pressable flex min-h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-border bg-white px-3 text-left text-base text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
               >
                 <Select.Value />
                 <Select.Icon>
-                  <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </Select.Icon>
               </Select.Trigger>
               <Select.Portal>
                 <Select.Content
                   position="popper"
                   sideOffset={4}
-                  className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-white shadow-lg"
+                  className="select-motion z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-border bg-white shadow-lg"
                 >
                   <Select.Viewport className="p-1">
                     {AVAILABLE_INSTRUCTION_LANGUAGES.map((code) => (
                       <Select.Item
                         key={code}
                         value={code}
-                        className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                        className="relative flex min-h-11 cursor-pointer items-center rounded-[8px] py-2 pr-3 pl-9 text-base text-ink outline-none select-none data-[highlighted]:bg-primary-soft"
                       >
-                        <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                        <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-primary">
                           <Check className="h-4 w-4" aria-hidden="true" />
                         </Select.ItemIndicator>
                         <Select.ItemText>
@@ -249,7 +249,7 @@ export function InstructionBuilder({
               </Select.Portal>
             </Select.Root>
             {!preferredIsSupported ? (
-              <p className="text-xs font-medium text-[#92400E]">
+              <p className="text-xs font-medium text-warn-ink">
                 Preferred language{" "}
                 {LANGUAGE_LABELS[preferredLanguage as SupportedLanguage] ?? preferredLanguage} is
                 not in the supported list. Choose a language from the list above.
@@ -270,7 +270,7 @@ export function InstructionBuilder({
                 clearStaleDraft();
               }}
               placeholder="e.g. Give plenty of warm water. Do not skip doses."
-              className="min-h-[52px] rounded-[10px] border-[#CBD5E1] bg-white text-base text-[#0F172A]"
+              className="min-h-[52px] rounded-[10px] border-border bg-white text-base text-ink"
             />
           </div>
           <div className="space-y-1.5">
@@ -286,34 +286,34 @@ export function InstructionBuilder({
             >
               <Select.Trigger
                 id="translationMode"
-                className="flex h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-left text-base text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5CAD]"
+                className="pressable flex min-h-[52px] w-full items-center justify-between gap-2 rounded-[10px] border border-border bg-white px-3 text-left text-base text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
               >
                 <Select.Value />
                 <Select.Icon>
-                  <ChevronDown className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </Select.Icon>
               </Select.Trigger>
               <Select.Portal>
                 <Select.Content
                   position="popper"
                   sideOffset={4}
-                  className="z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-white shadow-lg"
+                  className="select-motion z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[10px] border border-border bg-white shadow-lg"
                 >
                   <Select.Viewport className="p-1">
                     <Select.Item
                       value="formal"
-                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                      className="relative flex min-h-11 cursor-pointer items-center rounded-[8px] py-2 pr-3 pl-9 text-base text-ink outline-none select-none data-[highlighted]:bg-primary-soft"
                     >
-                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-primary">
                         <Check className="h-4 w-4" aria-hidden="true" />
                       </Select.ItemIndicator>
                       <Select.ItemText>Formal (strict wording)</Select.ItemText>
                     </Select.Item>
                     <Select.Item
                       value="modern-colloquial"
-                      className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pr-3 pl-9 text-base text-[#0F172A] outline-none data-[highlighted]:bg-[#E8F1FA]"
+                      className="relative flex min-h-11 cursor-pointer items-center rounded-[8px] py-2 pr-3 pl-9 text-base text-ink outline-none select-none data-[highlighted]:bg-primary-soft"
                     >
-                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-[#0B5CAD]">
+                      <Select.ItemIndicator className="absolute left-3 inline-flex items-center text-primary">
                         <Check className="h-4 w-4" aria-hidden="true" />
                       </Select.ItemIndicator>
                       <Select.ItemText>Modern colloquial (simpler spoken)</Select.ItemText>
@@ -330,7 +330,7 @@ export function InstructionBuilder({
             type="button"
             disabled={loading || activeOrderCount === 0}
             onClick={() => void buildDraft(false)}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
+            className="h-[52px] gap-2 rounded-[10px] bg-primary px-6 text-base font-semibold text-white hover:bg-primary-hover"
           >
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -346,7 +346,7 @@ export function InstructionBuilder({
               variant="outline"
               disabled={loading || activeOrderCount === 0}
               onClick={() => void buildDraft(true)}
-              className="h-[52px] gap-2 rounded-[10px] border-[#F59E0B] bg-[#FEF3C7] px-5 text-sm font-semibold text-[#92400E] hover:bg-[#FDE68A]"
+              className="h-[52px] gap-2 rounded-[10px] border-accent-warm bg-warn-bg px-5 text-sm font-semibold text-warn-ink hover:bg-warn-border"
             >
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
               Demo: alter one number (test block)
@@ -354,29 +354,29 @@ export function InstructionBuilder({
           ) : null}
 
           {activeOrderCount === 0 ? (
-            <span className="text-sm text-[#475569]">
+            <span className="text-sm text-muted-foreground">
               Add an active order above first.
             </span>
           ) : null}
         </div>
 
         {error ? (
-          <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-            <AlertOctagon className="h-4 w-4 text-[#991B1B]" aria-hidden="true" />
-            <AlertDescription className="font-medium text-[#991B1B]">{error}</AlertDescription>
+          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+            <AlertOctagon className="h-4 w-4 text-danger-ink" aria-hidden="true" />
+            <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
           </Alert>
         ) : null}
 
         {draft ? (
-          <div className="space-y-4 rounded-[14px] border border-[#CBD5E1] bg-[#E8F1FA] p-4">
+          <div className="enter-rise space-y-4 rounded-[14px] border border-border bg-primary-soft p-4">
             {!draft.checks.ok ? (
-              <Alert className="border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]">
-                <ShieldAlert className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
-                <AlertTitle className="font-bold text-[#991B1B]">
+              <Alert className="border-danger-solid bg-danger-bg text-danger-ink">
+                <ShieldAlert className="h-5 w-5 text-danger-ink" aria-hidden="true" />
+                <AlertTitle className="font-bold text-danger-ink">
                   Publishing BLOCKED by safety gate
                   {draft.demoTampered ? " (demo tamper applied)" : ""}
                 </AlertTitle>
-                <AlertDescription className="mt-1 space-y-1 text-sm text-[#991B1B]">
+                <AlertDescription className="mt-1 space-y-1 text-sm text-danger-ink">
                   {draft.checks.missingNumbers.length > 0 ? (
                     <p>Missing numbers: {draft.checks.missingNumbers.join(", ")}</p>
                   ) : null}
@@ -400,7 +400,7 @@ export function InstructionBuilder({
                               : "formal",
                           )
                         }
-                        className="min-h-12 gap-1.5 rounded-[10px] border-[#B91C1C] bg-white text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                        className="pressable min-h-12 gap-1.5 border-danger-solid bg-white text-sm font-semibold text-danger-ink hover:bg-danger-bg"
                       >
                         <RotateCcw className="h-4 w-4" aria-hidden="true" />
                         Retry with{" "}
@@ -414,12 +414,12 @@ export function InstructionBuilder({
                 </AlertDescription>
               </Alert>
             ) : (
-              <Alert className="border-[#047857] bg-[#D1FAE5] text-[#065F46]">
-                <ShieldCheck className="h-5 w-5 text-[#065F46]" aria-hidden="true" />
-                <AlertTitle className="font-bold text-[#065F46]">
+              <Alert className="border-success-solid bg-success-bg text-success-ink">
+                <ShieldCheck className="h-5 w-5 text-success-ink" aria-hidden="true" />
+                <AlertTitle className="font-bold text-success-ink">
                   All numbers and drug names match source
                 </AlertTitle>
-                <AlertDescription className="text-sm text-[#065F46]">
+                <AlertDescription className="text-sm text-success-ink">
                   Compare English source with back-translation and listen to the audio before approving.
                 </AlertDescription>
               </Alert>
@@ -427,12 +427,12 @@ export function InstructionBuilder({
 
             {draft.checks.negationsInSource.length > 0 ||
             draft.checks.negationsInBackTranslation.length > 0 ? (
-              <Alert className="border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]">
-                <AlertTriangle className="h-4 w-4 text-[#92400E]" aria-hidden="true" />
-                <AlertTitle className="text-sm font-bold text-[#92400E]">
+              <Alert className="border-accent-warm bg-warn-bg text-warn-ink">
+                <AlertTriangle className="h-4 w-4 text-warn-ink" aria-hidden="true" />
+                <AlertTitle className="text-sm font-bold text-warn-ink">
                   Negations detected — check meaning carefully
                 </AlertTitle>
-                <AlertDescription className="text-sm text-[#92400E]">
+                <AlertDescription className="text-sm text-warn-ink">
                   Source:{" "}
                   {draft.checks.negationsInSource.length > 0
                     ? draft.checks.negationsInSource.join(", ")
@@ -446,36 +446,36 @@ export function InstructionBuilder({
             ) : null}
 
             <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded-[10px] border border-[#CBD5E1] bg-white p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
+              <div className="rounded-[10px] border border-border bg-white p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   English source
                 </p>
-                <p className="mt-1.5 whitespace-pre-line text-sm text-[#0F172A]">
+                <p className="mt-1.5 text-sm whitespace-pre-line [overflow-wrap:anywhere] text-ink">
                   {draft.sourceEn}
                 </p>
               </div>
-              <div className="rounded-[10px] border border-[#CBD5E1] bg-white p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
+              <div className="rounded-[10px] border border-border bg-white p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   Translated ({LANGUAGE_LABELS[draft.language]})
                 </p>
-                <p className="mt-1.5 whitespace-pre-line text-sm text-[#0F172A]">
+                <p className="mt-1.5 text-sm whitespace-pre-line [overflow-wrap:anywhere] text-ink">
                   {draft.translated}
                 </p>
               </div>
-              <div className="rounded-[10px] border border-[#CBD5E1] bg-white p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
+              <div className="rounded-[10px] border border-border bg-white p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   Back-translation (English)
                 </p>
-                <p className="mt-1.5 whitespace-pre-line text-sm text-[#0F172A]">
+                <p className="mt-1.5 text-sm whitespace-pre-line [overflow-wrap:anywhere] text-ink">
                   {draft.backTranslation}
                 </p>
               </div>
             </div>
 
             {draft.audioUrl ? (
-              <div className="space-y-2 rounded-[10px] border border-[#CBD5E1] bg-white p-3">
+              <div className="space-y-2 rounded-[10px] border border-border bg-white p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wide text-[#475569]">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     Bulbul v4 Flash preview (pace 0.85)
                   </span>
                   <Badge variant="neutral" className="text-xs">
@@ -491,7 +491,7 @@ export function InstructionBuilder({
                 type="button"
                 disabled={!canPublish || publishing}
                 onClick={() => void publishDraft()}
-                className="h-[52px] gap-2 rounded-[10px] bg-[#047857] px-6 text-base font-semibold text-white hover:bg-[#065F46] disabled:bg-[#CBD5E1] disabled:text-[#475569]"
+                className="h-[52px] gap-2 bg-success-solid px-6 text-base font-semibold text-white hover:bg-success-hover disabled:bg-border disabled:text-muted-foreground"
               >
                 {publishing ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -505,7 +505,7 @@ export function InstructionBuilder({
                     : "Approve & publish to family guide"}
               </Button>
               {publishedAt ? (
-                <span className="text-sm font-medium text-[#065F46]">
+                <span className="text-sm font-medium text-success-ink">
                   Approved for Bed {bedNumber} ({LANGUAGE_LABELS[draft.language]}).
                 </span>
               ) : null}

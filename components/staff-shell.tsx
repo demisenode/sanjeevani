@@ -12,17 +12,19 @@ interface StaffShellProps {
 
 export function StaffShell({ role, fullName, children }: StaffShellProps) {
   return (
-    <div className="min-h-screen bg-[#EEF2F6] text-[#0F172A]">
+    <div className="min-h-dvh bg-canvas text-ink">
       <PrototypeBanner />
-      <header className="border-b-[3px] border-[#F59E0B] bg-[#0F3D6E] text-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+      <header className="border-b-[3px] border-accent-warm bg-brand text-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <SanjeevaniLogo variant="white" className="h-8 w-8" />
-            <span className="text-xl font-bold tracking-tight leading-none">{APP_NAME}</span>
+            <span className="text-lg leading-none font-bold tracking-tight sm:text-xl">{APP_NAME}</span>
             <span className="hidden text-sm text-white/75 sm:inline">{fullName}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <Badge className="bg-white/15 px-3 py-1.5 text-white">{ROLE_LABELS[role]}</Badge>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <Badge className="shrink-0 bg-white/15 px-2.5 py-1.5 whitespace-nowrap text-white sm:px-3">
+              {ROLE_LABELS[role]}
+            </Badge>
             <div className="[&_button]:border-white/30 [&_button]:bg-white/10 [&_button]:text-white [&_button]:hover:bg-white/20">
               <SignOutButton />
             </div>

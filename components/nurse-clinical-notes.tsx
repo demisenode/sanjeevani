@@ -254,12 +254,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
     : null;
 
   return (
-    <Card className="border-[#CBD5E1]">
+    <Card className="border-border">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-[#0B5CAD]" aria-hidden="true" />
+              <Activity className="h-5 w-5 text-primary" aria-hidden="true" />
               Vitals &amp; handoff note — Bed {patient.bed_number}
             </CardTitle>
             <CardDescription className="mt-1">
@@ -371,28 +371,28 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               rows={3}
               maxLength={2000}
               placeholder="e.g. Ate breakfast, no vomiting, mild fever since morning. Next shift: monitor temperature."
-              className="min-h-[88px] rounded-[10px] border-[#CBD5E1] bg-white text-base"
+              className="min-h-[88px] rounded-[10px] border-border bg-white text-base"
               aria-invalid={Boolean(errors.noteText)}
               {...register("noteText", { setValueAs: parseOptionalText })}
             />
           </div>
 
           {firstError ? (
-            <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-              <AlertDescription className="font-medium text-[#991B1B]">{firstError}</AlertDescription>
+            <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+              <AlertDescription className="font-medium text-danger-ink">{firstError}</AlertDescription>
             </Alert>
           ) : null}
 
           {draftFeedback ? (
-            <div className="space-y-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4 text-sm text-[#0F172A]">
+            <div className="enter-rise space-y-2 rounded-[14px] border border-info-solid/30 bg-info-bg p-4 text-sm text-ink">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 font-semibold text-[#1E40AF]">
+                <span className="flex items-center gap-1.5 font-semibold text-info-ink">
                   {draftFeedback.completeness === "complete" ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4 text-success-solid" aria-hidden="true" />
                   ) : (
-                    <AlertTriangle className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
+                    <AlertTriangle className="h-4 w-4 text-warn-ink" aria-hidden="true" />
                   )}
-                  AI Handoff Review:{" "}
+                  AI handoff review:{" "}
                   {draftFeedback.completeness === "complete"
                     ? "Complete"
                     : "Needs more detail"}
@@ -413,11 +413,11 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                   </Button>
                 ) : null}
               </div>
-              <p className="text-[#1E293B]">{draftFeedback.summary}</p>
+              <p className="text-ink">{draftFeedback.summary}</p>
               {draftFeedback.clinicalFlags.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="font-semibold text-[#991B1B]">Clinical flags:</p>
-                  <ul className="list-disc pl-5 text-[#991B1B]">
+                  <p className="font-semibold text-danger-ink">Clinical flags:</p>
+                  <ul className="list-disc pl-5 text-danger-ink">
                     {draftFeedback.clinicalFlags.map((flag) => (
                       <li key={flag}>{flag}</li>
                     ))}
@@ -426,8 +426,8 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               ) : null}
               {draftFeedback.missingElements.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="font-semibold text-[#92400E]">Missing SBAR details:</p>
-                  <ul className="list-disc pl-5 text-[#92400E]">
+                  <p className="font-semibold text-warn-ink">Missing SBAR details:</p>
+                  <ul className="list-disc pl-5 text-warn-ink">
                     {draftFeedback.missingElements.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -444,21 +444,21 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               size="lg"
               disabled={isSubmitting || feedbackLoading}
               onClick={handleGetDraftFeedback}
-              className="h-[52px] gap-2 rounded-[10px] border-[#CBD5E1] px-5 text-base font-semibold"
+              className="h-[52px] gap-2 border-border px-5 text-base font-semibold"
             >
               {feedbackLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-5 w-5 text-[#0B5CAD]" aria-hidden="true" />
+                <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
               )}
-              {feedbackLoading ? "Reviewing..." : "Get AI Feedback"}
+              {feedbackLoading ? "Reviewing..." : "Get AI feedback"}
             </Button>
 
             <Button
               type="submit"
               size="lg"
               disabled={isSubmitting}
-              className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
+              className="h-[52px] gap-2"
             >
               <Save className="h-5 w-5" aria-hidden="true" />
               {isSubmitting ? "Saving..." : "Save vitals & handoff note"}
@@ -466,10 +466,10 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
           </div>
         </form>
 
-        <div className="space-y-2.5 border-t border-[#CBD5E1] pt-4">
+        <div className="space-y-2.5 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
-              <ClipboardList className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+            <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+              <ClipboardList className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Note history for Bed {patient.bed_number}
             </h3>
             <Button
@@ -483,8 +483,8 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
           </div>
           {notes === null ? (
             <div className="space-y-2">
-              <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-                <AlertDescription className="font-medium text-[#991B1B]">
+              <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+                <AlertDescription className="font-medium text-danger-ink">
                   Could not load recent notes for this bed.
                 </AlertDescription>
               </Alert>
@@ -499,7 +499,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
               </Button>
             </div>
           ) : visibleNotes === null || visibleNotes.length === 0 ? (
-            <p className="text-base text-[#475569]">
+            <p className="text-base text-muted-foreground">
               {onlyWithNotes
                 ? "No handoff notes recorded yet for this bed."
                 : "No vitals or handoff notes recorded yet for this bed."}
@@ -521,14 +521,14 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                   return (
                     <li
                       key={note.id}
-                      className="space-y-2 rounded-xl border border-[#CBD5E1] bg-white p-4"
+                      className="space-y-2 rounded-[14px] border border-border bg-white p-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-[#0F172A]">
+                        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere] text-ink">
                           {note.author_name}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-[#475569]">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {formatDateTimeIST(note.created_at)} IST
                           </span>
                           {!noteFeedback ? (
@@ -538,12 +538,12 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                               size="sm"
                               disabled={reviewingNoteId === note.id}
                               onClick={() => handleReviewSavedNote(note)}
-                              className="h-7 gap-1 px-2 text-xs"
+                              className="min-h-9 gap-1 px-2.5 text-xs"
                             >
                               {reviewingNoteId === note.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <Sparkles className="h-3 w-3 text-[#0B5CAD]" aria-hidden="true" />
+                                <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
                               )}
                               Review with AI
                             </Button>
@@ -560,21 +560,21 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                         </div>
                       ) : null}
                       {note.note_text ? (
-                        <p className="whitespace-pre-line text-base text-[#0F172A]">
+                        <p className="text-base whitespace-pre-line [overflow-wrap:anywhere] text-ink">
                           {note.note_text}
                         </p>
                       ) : null}
                       {noteFeedback ? (
-                        <div className="space-y-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#334155]">
-                          <div className="font-semibold text-[#0F172A]">
-                            AI Feedback:{" "}
+                        <div className="space-y-1 rounded-lg border border-border bg-muted-surface p-3 text-xs text-muted-foreground">
+                          <div className="font-semibold text-ink">
+                            AI feedback:{" "}
                             {noteFeedback.completeness === "complete"
                               ? "Complete"
                               : "Needs detail"}
                           </div>
                           <p>{noteFeedback.summary}</p>
                           {noteFeedback.clinicalFlags.length > 0 ? (
-                            <p className="text-[#991B1B]">
+                            <p className="text-danger-ink">
                               Flags: {noteFeedback.clinicalFlags.join(" • ")}
                             </p>
                           ) : null}

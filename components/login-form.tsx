@@ -29,17 +29,17 @@ const PHASE_COPY: Record<
   signing_in: {
     button: "Signing in...",
     hint: "Verifying credentials...",
-    progress: "w-1/3",
+    progress: "scale-x-[0.33]",
   },
   checking_role: {
     button: "Checking role...",
     hint: "Confirming ward access...",
-    progress: "w-2/3",
+    progress: "scale-x-[0.66]",
   },
   redirecting: {
     button: "Opening ward...",
     hint: "Loading your workspace...",
-    progress: "w-11/12",
+    progress: "scale-x-[0.92]",
   },
 };
 
@@ -95,7 +95,7 @@ export function LoginForm() {
       setPhase("redirecting");
       router.replace(resolvePostLoginRedirect(isUserRole(role) ? role : null));
     } catch {
-      setError("Unable to sign in right now. Check connection and try again.");
+      setError("Unable to sign in right now. Check your connection and try again.");
     } finally {
       if (!navigating) {
         setPhase("idle");
@@ -106,17 +106,17 @@ export function LoginForm() {
   return (
     <div className="w-full max-w-md space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Sign in to {APP_NAME}
         </h1>
-        <p className="mt-1 text-sm text-[#475569]">
+        <p className="mt-1 text-sm text-muted-foreground">
           Use your ward staff account to continue.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isBusy}>
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-sm font-semibold text-[#0F172A]">
+          <Label htmlFor="email" className="text-sm font-semibold text-ink">
             Email
           </Label>
           <Input
@@ -124,9 +124,13 @@ export function LoginForm() {
             name="email"
             type="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             required
             disabled={isBusy}
-            className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
+            className="h-13 text-base"
             placeholder="doctor@sanjeevani.demo"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -134,7 +138,7 @@ export function LoginForm() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-sm font-semibold text-[#0F172A]">
+          <Label htmlFor="password" className="text-sm font-semibold text-ink">
             Password
           </Label>
           <Input
@@ -142,17 +146,18 @@ export function LoginForm() {
             name="password"
             type="password"
             autoComplete="current-password"
+            enterKeyHint="go"
             required
             disabled={isBusy}
-            className="h-13 rounded-xl border-[#CBD5E1] text-base focus-visible:ring-[#0B5CAD]"
+            className="h-13 text-base"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
 
         {error ? (
-          <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
-            <AlertDescription className="font-medium text-[#991B1B]">{error}</AlertDescription>
+          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+            <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -160,7 +165,7 @@ export function LoginForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-14 w-full rounded-xl bg-[#0B5CAD] text-base font-semibold text-white hover:bg-[#084785] disabled:opacity-90"
+            className="h-14 w-full disabled:opacity-90"
             disabled={isBusy}
           >
             {activeCopy ? (
@@ -175,12 +180,12 @@ export function LoginForm() {
 
           {activeCopy ? (
             <div role="status" aria-live="polite" className="space-y-1.5">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8F1FA]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary-soft">
                 <div
-                  className={`h-full rounded-full bg-[#0B5CAD] transition-all duration-300 ease-out animate-pulse ${activeCopy.progress}`}
+                  className={`h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-[var(--ease-out)] ${activeCopy.progress}`}
                 />
               </div>
-              <p className="text-center text-xs font-medium text-[#0F3D6E]">
+              <p className="text-center text-xs font-medium text-brand">
                 {activeCopy.hint}
               </p>
             </div>
@@ -189,8 +194,8 @@ export function LoginForm() {
       </form>
 
       <div className="space-y-3 pt-2">
-        <Separator className="bg-[#CBD5E1]" />
-        <p className="text-sm font-semibold text-[#0F172A]">
+        <Separator className="bg-border" />
+        <p className="text-sm font-semibold text-ink">
           Trying the demo? Tap a role to fill email &amp; password
         </p>
         <div className="grid grid-cols-3 gap-2.5">
@@ -200,7 +205,7 @@ export function LoginForm() {
               type="button"
               variant="outline"
               disabled={isBusy}
-              className="h-12 rounded-xl border-[#CBD5E1] font-semibold text-[#0F172A]"
+              className="h-12 border-border font-semibold text-ink"
               onClick={() => {
                 setEmail(role.email);
                 setPassword(DEMO_PASSWORD);
@@ -210,9 +215,9 @@ export function LoginForm() {
             </Button>
           ))}
         </div>
-        <p className="text-xs text-[#475569]">
+        <p className="text-xs text-muted-foreground">
           Demo password:{" "}
-          <code className="rounded bg-[#E8F1FA] px-1.5 py-0.5 font-semibold text-[#0F3D6E]">
+          <code className="rounded bg-primary-soft px-1.5 py-0.5 font-semibold text-brand">
             {DEMO_PASSWORD}
           </code>{" "}
           (invented prototype accounts only)

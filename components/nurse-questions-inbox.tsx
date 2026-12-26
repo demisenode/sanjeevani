@@ -200,12 +200,12 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
   }
 
   return (
-    <Card className="border-[#CBD5E1]">
+    <Card className="border-border">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <MessageSquare className="h-5 w-5 text-[#0B5CAD]" aria-hidden="true" />
+              <MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />
               Family questions inbox
             </CardTitle>
             <CardDescription>
@@ -220,19 +220,19 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {urgentOpen.length > 0 ? (
-          <Alert className="border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]">
-            <AlertOctagon className="h-5 w-5 text-[#991B1B]" aria-hidden="true" />
-            <AlertTitle className="font-bold text-[#991B1B]">
+          <Alert className="border-danger-solid bg-danger-bg text-danger-ink">
+            <AlertOctagon className="h-5 w-5 text-danger-ink" aria-hidden="true" />
+            <AlertTitle className="font-bold text-danger-ink">
               {urgentOpen.length} urgent family alert(s) — respond at bedside immediately
             </AlertTitle>
-            <AlertDescription className="text-sm text-[#991B1B]">
+            <AlertDescription className="text-sm text-danger-ink">
               Beds: {Array.from(new Set(urgentOpen.map((q) => `Bed ${q.bed_number}`))).join(", ")}
             </AlertDescription>
           </Alert>
         ) : null}
 
         {error ? (
-          <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
+          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
@@ -241,14 +241,14 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
           <Alert
             className={
               lastSent.audioWarning
-                ? "border-[#B45309] bg-[#FEF3C7] text-[#92400E]"
-                : "border-[#047857] bg-[#D1FAE5] text-[#065F46]"
+                ? "border-warn-ink bg-warn-bg text-warn-ink"
+                : "border-success-solid bg-success-bg text-success-ink"
             }
           >
             {lastSent.audioWarning ? (
-              <AlertTriangle className="h-4 w-4 text-[#92400E]" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 text-warn-ink" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 text-[#065F46]" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-success-ink" aria-hidden="true" />
             )}
             <AlertTitle className="text-sm font-bold">
               {lastSent.audioWarning
@@ -268,7 +268,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
         ) : null}
 
         {questions.length === 0 ? (
-          <p className="text-sm text-[#475569]">No family questions yet.</p>
+          <p className="text-sm text-muted-foreground">No family questions yet.</p>
         ) : (
           <ul className="space-y-3">
             {questions.map((q) => {
@@ -278,14 +278,14 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                   key={q.id}
                   className={
                     q.urgent && q.status === "open"
-                      ? "space-y-3 rounded-[14px] border-2 border-[#B91C1C] bg-[#FEE2E2]/40 p-4"
-                      : "space-y-3 rounded-[14px] border border-[#CBD5E1] bg-white p-4"
+                      ? "space-y-3 rounded-[14px] border-2 border-danger-solid bg-danger-bg/40 p-4"
+                      : "space-y-3 rounded-[14px] border border-border bg-white p-4"
                   }
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-bold text-[#0F172A]">
+                        <span className="text-base font-bold text-ink">
                           Bed {q.bed_number}
                         </span>
                         {q.urgent ? (
@@ -298,20 +298,22 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                           {q.status === "answered" ? "Answered" : "Open"}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-sm font-medium text-[#0F172A]">{q.english_text}</p>
+                      <p className="mt-1 text-sm font-medium [overflow-wrap:anywhere] text-ink">
+                        {q.english_text}
+                      </p>
                       {q.original_text !== q.english_text ? (
-                        <p className="mt-0.5 text-xs text-[#475569]">
+                        <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-muted-foreground">
                           Original: {q.original_text}
                         </p>
                       ) : null}
                     </div>
-                    <span className="text-xs text-[#475569]">
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {formatDateTimeIST(q.created_at)} IST
                     </span>
                   </div>
 
                   {q.status === "answered" ? (
-                    <div className="space-y-1 rounded-[10px] border border-[#047857]/30 bg-[#D1FAE5]/40 p-3 text-xs text-[#065F46]">
+                    <div className="space-y-1 rounded-[10px] border border-success-solid/30 bg-success-bg/40 p-3 text-xs text-success-ink">
                       <p>
                         <strong>Your reply (EN):</strong> {q.reply_en}
                       </p>
@@ -328,22 +330,22 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                       ) : null}
                     </div>
                   ) : preview ? (
-                    <div className="space-y-3 rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] p-3">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#475569]">
-                        <Languages className="h-4 w-4 text-[#0B5CAD]" aria-hidden="true" />
+                    <div className="enter-rise space-y-3 rounded-[10px] border border-border bg-muted-surface p-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                        <Languages className="h-4 w-4 text-primary" aria-hidden="true" />
                         Translated to{" "}
                         {LANGUAGE_LABELS[preview.language as SupportedLanguage] ?? preview.language}{" "}
                         — check before sending
                       </div>
                       <div className="space-y-1 text-sm">
-                        <p className="font-medium text-[#0F172A]">
-                          <span className="text-xs font-semibold text-[#475569]">
+                        <p className="font-medium [overflow-wrap:anywhere] text-ink">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             Will show on family phone:{" "}
                           </span>
                           {preview.translated}
                         </p>
-                        <p className="font-medium text-[#0F172A]">
-                          <span className="text-xs font-semibold text-[#475569]">
+                        <p className="font-medium [overflow-wrap:anywhere] text-ink">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             Back-translation:{" "}
                           </span>
                           {preview.backTranslation}
@@ -354,7 +356,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                           type="button"
                           disabled={sendingIds.has(q.id)}
                           onClick={() => void sendReply(q.id)}
-                          className="h-[48px] gap-2 rounded-[10px] bg-[#047857] px-5 text-sm font-semibold text-white hover:bg-[#036A4C]"
+                          className="h-[52px] gap-2 bg-success-solid px-5 hover:bg-success-hover"
                         >
                           {sendingIds.has(q.id) ? (
                             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -371,7 +373,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                             setError(null);
                             clearPreview(q.id);
                           }}
-                          className="h-[48px] gap-2 rounded-[10px] border-[#CBD5E1] px-5 text-sm font-semibold text-[#0F172A]"
+                          className="h-[52px] gap-2 border-border px-5"
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                           Edit reply
@@ -396,14 +398,14 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                             clearPreview(q.id);
                           }}
                           placeholder="Write a clear English reply (auto-translated & spoken)..."
-                          className="min-h-[52px] rounded-[10px] border-[#CBD5E1] bg-white text-sm"
+                          className="min-h-[52px] border-border bg-white text-base"
                         />
                       </div>
                       <Button
                         type="button"
                         disabled={previewingIds.has(q.id) || sendingIds.has(q.id)}
                         onClick={() => void requestPreview(q.id)}
-                        className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-5 text-sm font-semibold text-white hover:bg-[#084785]"
+                        className="h-[52px] gap-2 px-5"
                       >
                         {previewingIds.has(q.id) ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
