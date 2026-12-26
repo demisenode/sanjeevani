@@ -103,85 +103,79 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
   }
 
   return (
-    <Card className="border-border">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Family QR link — Bed {bedNumber}</CardTitle>
-        <CardDescription>
-          No login required for families. Shows only approved, non-stale instructions — never
-          diagnosis, full name, or UHID.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-3">
-          <Button
-            type="button"
-            disabled={loading}
-            onClick={() => void generateLink()}
-            className="h-[52px] gap-2 px-5"
-          >
-            {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <QrCode className="h-5 w-5" aria-hidden="true" />
-            )}
-            {url ? "Rotate QR link" : "Generate QR link"}
-          </Button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle>3. Bedside QR · बेड {bedNumber}</CardTitle>
+            <CardDescription className="mt-1">
+              No login, zero diagnosis, zero full name, zero UHID. Shows only approved, non-stale
+              instructions.
+            </CardDescription>
+          </div>
 
-          <AlertDialog.Root open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
-            <AlertDialog.Trigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={revoking}
-                className="h-[52px] gap-2 border-danger-border px-5 text-sm font-semibold text-danger-ink hover:bg-danger-bg"
-              >
-                <ShieldOff className="h-4 w-4" aria-hidden="true" />
-                Revoke links
-              </Button>
-            </AlertDialog.Trigger>
-            <AlertDialog.Portal>
-              <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/50" />
-              <AlertDialog.Content className="dialog-motion fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-white p-6 shadow-xl focus:outline-none">
-                <AlertDialog.Title className="text-lg font-bold text-ink">
-                  Revoke active QR links for Bed {bedNumber}?
-                </AlertDialog.Title>
-                <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-                  Every printed or shared family QR link for Bed {bedNumber} will stop working
-                  immediately. You can generate a new link afterward.
-                </AlertDialog.Description>
-                <div className="mt-6 flex flex-wrap justify-end gap-3">
-                  <AlertDialog.Cancel asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={revoking}
-                      className="min-h-12 border-border text-ink hover:bg-primary-soft"
-                    >
-                      Cancel
-                    </Button>
-                  </AlertDialog.Cancel>
-                  <AlertDialog.Action asChild>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      disabled={revoking}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void revokeLinks();
-                      }}
-                      className="min-h-12"
-                    >
-                      {revoking ? "Revoking..." : "Revoke links"}
-                    </Button>
-                  </AlertDialog.Action>
-                </div>
-              </AlertDialog.Content>
-            </AlertDialog.Portal>
-          </AlertDialog.Root>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={loading} onClick={() => void generateLink()}>
+              {loading ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <QrCode className="h-5 w-5" aria-hidden="true" />
+              )}
+              {url ? "Rotate QR link" : "Generate QR link"}
+            </Button>
+
+            <AlertDialog.Root open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
+              <AlertDialog.Trigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={revoking}
+                  className="border-danger-border bg-surface text-danger-ink hover:bg-danger-bg"
+                >
+                  <ShieldOff className="h-4 w-4" aria-hidden="true" />
+                  Revoke links
+                </Button>
+              </AlertDialog.Trigger>
+              <AlertDialog.Portal>
+                <AlertDialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/45" />
+                <AlertDialog.Content className="dialog-motion fixed top-1/2 left-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-[22px] border border-border bg-surface p-6 shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <AlertDialog.Title className="font-display text-xl font-semibold text-ink">
+                    Revoke active QR links for Bed {bedNumber}?
+                  </AlertDialog.Title>
+                  <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
+                    Every printed or shared family QR link for Bed {bedNumber} will stop working
+                    immediately. You can generate a new link afterward.
+                  </AlertDialog.Description>
+                  <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+                    <AlertDialog.Cancel asChild>
+                      <Button type="button" variant="outline" disabled={revoking}>
+                        Cancel
+                      </Button>
+                    </AlertDialog.Cancel>
+                    <AlertDialog.Action asChild>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={revoking}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void revokeLinks();
+                        }}
+                      >
+                        {revoking ? "Revoking..." : "Revoke links"}
+                      </Button>
+                    </AlertDialog.Action>
+                  </div>
+                </AlertDialog.Content>
+              </AlertDialog.Portal>
+            </AlertDialog.Root>
+          </div>
         </div>
+      </CardHeader>
 
+      <CardContent className="space-y-4">
         {error ? (
-          <Alert className="border-danger-border bg-danger-bg text-danger-ink">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
@@ -193,19 +187,19 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
         ) : null}
 
         {url ? (
-          <div className="enter-rise flex flex-wrap items-center gap-6 rounded-[14px] border border-border bg-primary-soft p-4">
-            <div className="rounded-[14px] bg-white p-3 shadow-sm">
-              <QRCodeSVG value={url} size={148} />
+          <div className="enter-rise flex flex-wrap items-center gap-5 rounded-[18px] border border-border-soft bg-canvas p-4">
+            <div className="rounded-[14px] border border-border bg-white p-3">
+              <QRCodeSVG value={url} size={132} fgColor="#16241E" />
             </div>
             <div className="min-w-[220px] flex-1 space-y-2">
               <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">
                 Ready for Bed {bedNumber} family phone
               </p>
-              <p className="break-all rounded-lg border border-border bg-white px-3 py-2 text-xs text-muted-foreground">
+              <p className="break-all rounded-[12px] border border-border bg-surface px-3 py-2 font-mono text-xs text-muted-foreground">
                 {url}
               </p>
               {expiresAt ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="font-mono text-xs text-muted-foreground tabular-nums">
                   Expires {formatDateTimeIST(expiresAt)} IST
                 </p>
               ) : null}
@@ -213,17 +207,14 @@ export function QrBedsidePanel({ patientId, bedNumber }: QrBedsidePanelProps) {
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => void copyUrl()}
-                  className="min-h-12 min-w-[118px] justify-center gap-1.5 border-border bg-white text-sm text-ink"
+                  className="min-h-11 min-w-[118px] bg-surface"
                 >
                   <Copy className="h-4 w-4" aria-hidden="true" />
                   {copied ? "Copied!" : "Copy link"}
                 </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="min-h-12 gap-1.5 border-border bg-white text-sm text-ink"
-                >
+                <Button asChild variant="outline" size="sm" className="min-h-11 bg-surface">
                   <a href={url} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     Open preview

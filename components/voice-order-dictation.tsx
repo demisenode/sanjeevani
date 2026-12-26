@@ -1,13 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { Dialog } from "radix-ui";
 import { ClipboardList, Loader2, Mic, Square, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAudioRecorder } from "@/components/use-audio-recorder";
-import { MAX_RECORDING_SECONDS, type ExtractedOrder, type FrequencyPresetKey } from "@/lib/sarvam/order-extract";
+import {
+  MAX_RECORDING_SECONDS,
+  type ExtractedOrder,
+  type FrequencyPresetKey,
+} from "@/lib/sarvam/order-extract";
 
 export interface VoiceDraftResult {
   draft: ExtractedOrder;
@@ -17,10 +22,28 @@ export interface VoiceDraftResult {
 
 interface VoiceOrderDictationProps {
   patientId: string;
+  bedNumber?: string;
+  patientName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onDraftReady: (result: VoiceDraftResult) => void;
 }
 
-export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDictationProps) {
+export function VoiceOrderDictation({
+  patientId,
+  bedNumber,
+  patientName,
+  open: controlledOpen,
+  onOpenChange,
+  onDraftReady,
+}: VoiceOrderDictationProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
+
   const [phase, setPhase] = useState<"idle" | "transcribing" | "extracting">("idle");
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +69,7 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
       };
       if (!response.ok || !payload.draft) {
         setError(
-          payload.error ??
-            "Could not extract order fields. Fill the form below manually.",
+          payload.error ?? "Could not extract order fields. Fill the form manually.",
         );
         return;
       }
@@ -56,8 +78,9 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
         appliedPreset: payload.appliedPreset ?? null,
         transcript: trimmed,
       });
+      setOpen(false);
     } catch {
-      setError("Network error while extracting draft. Fill the form below manually.");
+      setError("Network error while extracting draft. Fill the form manually.");
     } finally {
       setPhase("idle");
     }
@@ -85,8 +108,7 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
       };
       if (!response.ok || !payload.transcript) {
         setError(
-          payload.error ??
-            "Transcription failed. Type the order manually in the form below.",
+          payload.error ?? "Transcription failed. Type the order manually below.",
         );
         setPhase("idle");
         return;
@@ -126,100 +148,184 @@ export function VoiceOrderDictation({ patientId, onDraftReady }: VoiceOrderDicta
     void startRecorder();
   }
 
+  function handleDialogOpenChange(next: boolean) {
+    if (!next && recording) {
+      cancelRecording();
+    }
+    setOpen(next);
+  }
+
   const busy = phase !== "idle";
+  const eqState = recording ? "recording" : busy ? "processing" : "idle";
 
   return (
-    <div className="space-y-3 rounded-[14px] border border-border bg-canvas p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-ink">Voice order dictation</span>
-            <Badge variant="neutral" className="bg-white text-xs text-muted-foreground">
-              Saaras v4 + Sarvam 105B
-            </Badge>
+    <Dialog.Root open={open} onOpenChange={handleDialogOpenChange}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border-soft bg-canvas px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-brand">
+            <span className="prana-eq" data-state={eqState} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-ink">Voice order dictation</p>
+            <p className="text-xs text-muted-foreground">
+              Saaras v4 + Sarvam 105B · Always creates a draft for review
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Speak up to {MAX_RECORDING_SECONDS}s (English or Hinglish). Extracted values are always a draft for your review.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!recording ? (
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={startRecording}
-              className="h-[52px] gap-2 px-5"
-            >
-              {busy ? (
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Mic className="h-5 w-5" aria-hidden="true" />
-              )}
-              {phase === "transcribing"
-                ? "Transcribing..."
-                : phase === "extracting"
-                  ? "Extracting draft..."
-                  : "Speak order"}
-            </Button>
-          ) : (
-            <>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={stopRecording}
-                className="h-[52px] gap-2 px-5 tabular-nums"
-              >
-                <Square className="h-4 w-4 fill-current" aria-hidden="true" />
-                Stop ({elapsedSeconds}s / {MAX_RECORDING_SECONDS}s)
-              </Button>
+        <Dialog.Trigger asChild>
+          <Button type="button" variant="outline" className="min-h-12 bg-surface px-5">
+            <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+            <span>{recording ? `Recording (${elapsedSeconds}s)` : "Speak order"}</span>
+          </Button>
+        </Dialog.Trigger>
+      </div>
+
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/40" />
+        <Dialog.Content className="sheet-motion fixed bottom-0 left-1/2 z-50 w-[min(740px,100%)] -translate-x-1/2 rounded-t-[28px] border-t border-border bg-surface px-6 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))] shadow-[0_-18px_48px_rgba(22,36,30,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {bedNumber ? (
+                <p className="font-mono text-xs font-semibold text-brand">
+                  Bed {bedNumber}
+                  {patientName ? ` · ${patientName}` : ""}
+                </p>
+              ) : null}
+              <Dialog.Title className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">
+                Dictate order by voice
+              </Dialog.Title>
+              <Dialog.Description className="mt-0.5 text-sm text-muted-foreground">
+                Speak up to {MAX_RECORDING_SECONDS} s in English or Hinglish. Review extracted
+                fields before saving.
+              </Dialog.Description>
+            </div>
+
+            <Dialog.Close asChild>
               <Button
                 type="button"
                 variant="outline"
-                onClick={cancelRecording}
-                className="h-[52px] gap-1.5 border-border bg-white px-4"
+                size="sm"
+                className="min-h-11 shrink-0"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Cancel
+                Close
               </Button>
-            </>
-          )}
-        </div>
-      </div>
+            </Dialog.Close>
+          </div>
 
-      {transcript || error ? (
-        <div className="enter-rise space-y-2">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-border-soft bg-canvas p-4">
+            <div className="flex items-center gap-3 text-brand">
+              <span className="prana-eq" data-state={eqState} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="text-sm font-semibold text-ink tabular-nums">
+                {recording
+                  ? `Listening… ${elapsedSeconds}s / ${MAX_RECORDING_SECONDS}s`
+                  : phase === "transcribing"
+                    ? "Transcribing audio with Saaras v4…"
+                    : phase === "extracting"
+                      ? "Extracting draft fields…"
+                      : "Ready to record"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {!recording ? (
+                <Button type="button" disabled={busy} onClick={startRecording} size="lg">
+                  {busy ? (
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-5 w-5" aria-hidden="true" />
+                  )}
+                  {busy ? "Processing..." : "Start recording"}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={stopRecording}
+                    size="lg"
+                    className="tabular-nums"
+                  >
+                    <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                    Stop ({elapsedSeconds}s)
+                  </Button>
+                  <Button type="button" variant="outline" onClick={cancelRecording}>
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    Cancel
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor={`voice-transcript-${patientId}`}
+                className="text-sm font-semibold text-muted-foreground"
+              >
+                Transcript or manual text fallback
+              </label>
+              <Badge variant="neutral">English / Hinglish</Badge>
+            </div>
             <Textarea
+              id={`voice-transcript-${patientId}`}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               rows={2}
-              placeholder="Or type/edit transcript here (e.g. Paracetamol 500 mg oral twice a day after food for 5 days)"
-              className="min-h-[56px] flex-1 border-border bg-white text-base text-ink"
-              aria-label="Dictation transcript"
+              placeholder="e.g. Paracetamol 500 mg oral twice a day after food for 5 days"
+              className="min-h-[76px]"
             />
+          </div>
+
+          {error ? (
+            <Alert variant="destructive" className="mt-4">
+              <AlertTitle className="text-sm font-bold">
+                Voice extraction unavailable — manual entry still works
+              </AlertTitle>
+              <AlertDescription className="text-sm">{error}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
             <Button
               type="button"
               variant="outline"
               disabled={busy || recording || !transcript.trim()}
-              onClick={() => void extractFromTranscript(transcript)}
-              className="h-[52px] gap-1.5 border-border bg-white px-4 text-primary"
+              onClick={() => setTranscript("")}
             >
-              <ClipboardList className="h-4 w-4" aria-hidden="true" />
-              Fill draft
+              Clear
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              disabled={busy || recording || !transcript.trim()}
+              onClick={() => void extractFromTranscript(transcript)}
+            >
+              {phase === "extracting" ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <ClipboardList className="h-5 w-5" aria-hidden="true" />
+              )}
+              Fill order fields
             </Button>
           </div>
-        </div>
-      ) : null}
-
-      {error ? (
-        <Alert className="border-danger-border bg-danger-bg text-danger-ink">
-          <AlertTitle className="text-sm font-bold text-danger-ink">
-            Voice extraction unavailable — manual entry still works
-          </AlertTitle>
-          <AlertDescription className="text-sm text-danger-ink">{error}</AlertDescription>
-        </Alert>
-      ) : null}
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

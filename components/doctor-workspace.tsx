@@ -152,10 +152,9 @@ export function DoctorWorkspace({
     getHandSnapshot,
     getHandServerSnapshot,
   );
-  const [voiceSectionPulse, setVoiceSectionPulse] = useState(false);
+  const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
 
   const swipeCardRef = useRef<HTMLElement | null>(null);
-  const voiceAnchorRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     pointerId: number | null;
     startX: number;
@@ -279,10 +278,8 @@ export function DoctorWorkspace({
     setFormSuccess(null);
   }
 
-  function focusVoiceSection() {
-    voiceAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    setVoiceSectionPulse(true);
-    window.setTimeout(() => setVoiceSectionPulse(false), 700);
+  function openVoiceSheet() {
+    setVoiceSheetOpen(true);
   }
 
   async function submitOrder() {
@@ -596,16 +593,14 @@ export function DoctorWorkspace({
           </div>
         </div>
 
-        <div
-          ref={voiceAnchorRef}
-          className={cn(
-            "mb-4 rounded-[18px] transition-shadow duration-200",
-            voiceSectionPulse && "ring-2 ring-ring ring-offset-2",
-          )}
-        >
+        <div className="mb-4">
           <VoiceOrderDictation
             key={selectedPatient.id}
             patientId={selectedPatient.id}
+            bedNumber={selectedPatient.bed_number}
+            patientName={selectedPatient.full_name}
+            open={voiceSheetOpen}
+            onOpenChange={setVoiceSheetOpen}
             onDraftReady={applyVoiceDraft}
           />
         </div>
@@ -691,7 +686,7 @@ export function DoctorWorkspace({
           selectPatient(patients[(selectedIndex - 1 + patients.length) % patients.length].id)
         }
         onNextBed={() => selectPatient(patients[(selectedIndex + 1) % patients.length].id)}
-        onSpeak={focusVoiceSection}
+        onSpeak={openVoiceSheet}
         onPrimaryAction={() => void submitOrder()}
       />
     </div>
