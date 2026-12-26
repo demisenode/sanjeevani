@@ -200,12 +200,12 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
   }
 
   return (
-    <Card className="border-border">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-brand" aria-hidden="true" />
               Family questions inbox
             </CardTitle>
             <CardDescription>
@@ -213,7 +213,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
               then sent and spoken on the family phone.
             </CardDescription>
           </div>
-          <Badge variant={urgentOpen.length > 0 ? "overdue" : "neutral"}>
+          <Badge variant={urgentOpen.length > 0 ? "overdue" : "neutral"} className="font-mono tabular-nums">
             {questions.filter((q) => q.status === "open").length} open
           </Badge>
         </div>
@@ -278,8 +278,8 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                   key={q.id}
                   className={
                     q.urgent && q.status === "open"
-                      ? "space-y-3 rounded-[14px] border-2 border-danger-solid bg-danger-bg/40 p-4"
-                      : "space-y-3 rounded-[14px] border border-border bg-white p-4"
+                      ? "space-y-3 rounded-[18px] border border-danger-border bg-danger-wash p-4"
+                      : "space-y-3 rounded-[18px] border border-border-soft bg-canvas p-4"
                   }
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -307,7 +307,7 @@ export function NurseQuestionsInbox({ questions }: NurseQuestionsInboxProps) {
                         </p>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
                       {formatDateTimeIST(q.created_at)} IST
                     </span>
                   </div>

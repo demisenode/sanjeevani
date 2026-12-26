@@ -1,18 +1,36 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Dialog } from "radix-ui";
+import { AnimatePresence, motion } from "motion/react";
 import {
+  Activity,
   AlertOctagon,
   AlertTriangle,
+  ArrowLeft,
   Ban,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  MessageSquare,
   PauseCircle,
   Pill,
   Radio,
   WifiOff,
 } from "lucide-react";
+import { Medallion } from "@/components/medallion";
+import { PRANA_EASE_OUT } from "@/components/motion-provider";
+import {
+  NurseClinicalNotes,
+  type NurseClinicalNote,
+} from "@/components/nurse-clinical-notes";
+import {
+  NurseQuestionsInbox,
+  type InboxQuestion,
+} from "@/components/nurse-questions-inbox";
+import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,11 +38,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useRealtimeStatus } from "@/components/use-realtime-refresh";
-import {
-  NurseClinicalNotes,
-  type NurseClinicalNote,
-} from "@/components/nurse-clinical-notes";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
 import {
   formatDateTimeIST,
@@ -62,6 +75,7 @@ interface NurseWorkspaceProps {
   patients: NursePatient[];
   doses: NurseDose[];
   clinicalNotesByPatient: Record<string, NurseClinicalNote[]>;
+  questions: InboxQuestion[];
 }
 
 const NURSE_REALTIME_TABLES = [
@@ -102,7 +116,6 @@ function getNowServerSnapshot() {
   return 0;
 }
 
-/** Shared 30s clock isolated from NurseWorkspace so NurseClinicalNotes never re-renders on tick. */
 function useNowTick(): number {
   return useSyncExternalStore(subscribeNowTick, getNowSnapshot, getNowServerSnapshot);
 }
@@ -116,29 +129,31 @@ function TotalOverdueBadge({ doses }: { doses: NurseDose[] }) {
 
   if (totalOverdue > 0) {
     return (
-      <Badge variant="overdue" className="gap-1.5 px-3 py-1.5">
+      <Badge variant="overdue" className="px-3 py-1.5 tabular-nums">
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
         {totalOverdue} overdue (&gt;30 min)
       </Badge>
     );
   }
   return (
-    <Badge variant="given" className="gap-1.5 px-3 py-1.5">
+    <Badge variant="given" className="px-3 py-1.5">
       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
       No overdue doses
     </Badge>
   );
 }
 
-function WardBedButton({
+function WardBedCard({
   patient,
   patientDoses,
-  isSelected,
+  openQuestionCount,
+  urgentQuestionCount,
   onSelect,
 }: {
   patient: NursePatient;
   patientDoses: NurseDose[];
-  isSelected: boolean;
+  openQuestionCount: number;
+  urgentQuestionCount: number;
   onSelect: () => void;
 }) {
   const nowMs = useNowTick();
@@ -146,54 +161,71 @@ function WardBedButton({
   const overdueCount =
     nowMs === 0 ? 0 : patientDoses.filter((d) => isDoseOverdue(d.status, d.due_at, nowMs)).length;
   const hasAllergy = (patient.allergies?.length ?? 0) > 0;
+  const nextDue = patientDoses.find((d) => d.status === "due") ?? null;
+  const isUrgentCard = overdueCount > 0 || urgentQuestionCount > 0;
 
   return (
     <button
       type="button"
-      aria-pressed={isSelected}
       onClick={onSelect}
       className={cn(
-        "pressable flex min-h-[124px] flex-col justify-between rounded-[14px] border p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
-        isSelected
-          ? "border-primary bg-primary-soft"
-          : overdueCount > 0
-            ? "border-danger-border bg-danger-bg/40 hover:bg-danger-bg/60"
-            : "border-border bg-white hover:bg-muted-surface",
+        "pressable paper-card flex min-h-[176px] flex-col justify-between p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        isUrgentCard ? "paper-card-urgent" : "prana-hover-surface",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-2xl leading-none font-bold text-ink tabular-nums">
+      <div className="flex w-full items-start justify-between gap-2">
+        <span className="font-display text-4xl leading-none font-semibold tracking-[-0.03em] text-ink tabular-nums">
           {patient.bed_number}
         </span>
         {overdueCount > 0 ? (
-          <Badge variant="overdue" className="shrink-0 gap-1 px-2 py-0.5 tabular-nums">
+          <Badge variant="overdue" className="shrink-0 tabular-nums">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             {overdueCount} late
           </Badge>
         ) : dueCount > 0 ? (
-          <Badge variant="prescribed" className="shrink-0 gap-1 px-2 py-0.5 tabular-nums">
+          <Badge variant="prescribed" className="shrink-0 tabular-nums">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             {dueCount} due
           </Badge>
         ) : (
-          <Badge variant="given" className="shrink-0 gap-1 px-2 py-0.5">
+          <Badge variant="given" className="shrink-0">
             <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
             Clear
           </Badge>
         )}
       </div>
-      <div className="mt-2 min-w-0">
-        <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">{patient.full_name}</p>
+
+      <div className="mt-3 min-w-0 space-y-0.5">
+        <p className="text-base font-bold [overflow-wrap:anywhere] text-ink">{patient.full_name}</p>
         <p className="text-xs text-muted-foreground">
           {LANGUAGE_LABELS[patient.language as SupportedLanguage] ?? patient.language}
         </p>
       </div>
-      {hasAllergy ? (
-        <Badge variant="overdue" className="mt-2 w-fit max-w-full gap-1 px-2 py-0.5">
-          <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {patient.allergies.join(", ")}
-        </Badge>
-      ) : null}
+
+      <div className="mt-3 flex w-full flex-col gap-1.5">
+        {nextDue ? (
+          <p className="font-mono text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+            Next: {formatTimeIST(nextDue.due_at)} · {nextDue.drug_name}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">All caught up</p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasAllergy ? (
+            <Badge variant="overdue">
+              <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {patient.allergies.join(", ")}
+            </Badge>
+          ) : null}
+          {openQuestionCount > 0 ? (
+            <Badge variant={urgentQuestionCount > 0 ? "overdue" : "dispensed"} className="tabular-nums">
+              <MessageSquare className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {openQuestionCount} {openQuestionCount === 1 ? "question" : "questions"}
+            </Badge>
+          ) : null}
+        </div>
+      </div>
     </button>
   );
 }
@@ -228,36 +260,44 @@ function DueDoseItem({
   const isDispensed = dose.order_status === "dispensed";
 
   return (
-    <li
+    <motion.li
+      layout="position"
+      initial={{ opacity: 0, transform: "translateY(6px)" }}
+      animate={{ opacity: 1, transform: "translateY(0px)" }}
+      exit={{ opacity: 0, transform: "scale(0.97)" }}
+      transition={{ duration: 0.2, ease: PRANA_EASE_OUT }}
       className={cn(
-        "space-y-3 rounded-[14px] border bg-white p-4",
-        overdue ? "border-danger-border" : "border-border",
+        "space-y-3 rounded-[18px] border p-4",
+        overdue ? "border-danger-border bg-danger-wash" : "border-border-soft bg-canvas",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-bold [overflow-wrap:anywhere] text-ink tabular-nums">
-              {formatTimeIST(dose.due_at)} IST — {dose.drug_name} {dose.dose}
+            <span className="font-mono text-base font-bold [overflow-wrap:anywhere] text-ink tabular-nums">
+              {formatTimeIST(dose.due_at)} IST
+            </span>
+            <span className="text-base font-bold [overflow-wrap:anywhere] text-ink">
+              {dose.drug_name} {dose.dose}
             </span>
             {overdue ? (
-              <Badge variant="overdue" className="gap-1">
+              <Badge variant="overdue">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Overdue
               </Badge>
             ) : isDispensed ? (
-              <Badge variant="dispensed" className="gap-1">
+              <Badge variant="dispensed">
                 <Pill className="h-3 w-3" aria-hidden="true" />
                 Ready
               </Badge>
             ) : (
-              <Badge variant="prescribed" className="gap-1">
+              <Badge variant="prescribed">
                 <Clock className="h-3 w-3" aria-hidden="true" />
-                Waiting for dispensary
+                At pharmacy
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground tabular-nums">
+          <p className="font-mono text-xs text-muted-foreground tabular-nums">
             {formatDateTimeIST(dose.due_at)} IST · {dose.route} · {formatFoodTiming(dose.food)}
           </p>
         </div>
@@ -265,9 +305,9 @@ function DueDoseItem({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            className="h-[52px] px-4"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={onMarkGiven}
+            className="min-h-[52px] px-5"
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             {submitting ? "Saving..." : "Mark given"}
@@ -275,9 +315,9 @@ function DueDoseItem({
           <Button
             type="button"
             variant="outline"
-            className="h-[52px] border-warn-border px-4 text-warn-ink hover:bg-warn-bg"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={() => onOpenReason("held")}
+            className="min-h-[52px] border-warn-border bg-surface px-4 text-warn-ink hover:bg-warn-bg"
           >
             <PauseCircle className="h-4 w-4" aria-hidden="true" />
             Held
@@ -285,9 +325,9 @@ function DueDoseItem({
           <Button
             type="button"
             variant="outline"
-            className="h-[52px] border-danger-border px-4 text-danger-ink hover:bg-danger-bg"
             disabled={!confirmedIdentity || !isDispensed || submitting}
             onClick={() => onOpenReason("missed")}
+            className="min-h-[52px] border-danger-border bg-surface px-4 text-danger-ink hover:bg-danger-bg"
           >
             <Ban className="h-4 w-4" aria-hidden="true" />
             Missed
@@ -296,15 +336,14 @@ function DueDoseItem({
       </div>
 
       {reasonOpen ? (
-        <div className="enter-rise flex flex-col gap-2 rounded-[10px] bg-primary-soft/50 p-3 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1">
-            <Label htmlFor={`reason-${dose.id}`} className="text-xs font-semibold text-ink">
+        <div className="enter-rise flex flex-col gap-2.5 rounded-[14px] border border-border-soft bg-surface p-3.5 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-1.5">
+            <Label htmlFor={`reason-${dose.id}`}>
               Reason required for marking {pendingStatus}
             </Label>
             <Input
               id={`reason-${dose.id}`}
               placeholder="e.g. Patient vomiting / fasting for scan"
-              className="h-12 border-border bg-white text-base"
               value={reasonDraft}
               onChange={(e) => onReasonChange(e.target.value)}
             />
@@ -312,23 +351,18 @@ function DueDoseItem({
           <Button
             type="button"
             variant="destructive"
-            className="h-[52px] px-5"
+            className="min-h-[50px]"
             disabled={submitting}
             onClick={onConfirmReason}
           >
             Confirm {pendingStatus}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-[52px] border-border"
-            onClick={onCancelReason}
-          >
+          <Button type="button" variant="outline" className="min-h-[50px]" onClick={onCancelReason}>
             Cancel
           </Button>
         </div>
       ) : null}
-    </li>
+    </motion.li>
   );
 }
 
@@ -336,11 +370,13 @@ export function NurseWorkspace({
   patients,
   doses,
   clinicalNotesByPatient,
+  questions,
 }: NurseWorkspaceProps) {
   const router = useRouter();
   const realtimeStatus = useRealtimeStatus(NURSE_REALTIME_TABLES, "nurse-ward-updates");
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(patients[0]?.id ?? "");
+  // null = Ward Grid overview; string = Focus view for that bed.
+  const [focusedPatientId, setFocusedPatientId] = useState<string | null>(null);
   const [confirmedIdentity, setConfirmedIdentity] = useState(false);
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
   const [openReasonDoseId, setOpenReasonDoseId] = useState<string | null>(null);
@@ -348,22 +384,35 @@ export function NurseWorkspace({
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [vitalsSheetOpen, setVitalsSheetOpen] = useState(false);
+  const [inboxSheetOpen, setInboxSheetOpen] = useState(false);
 
-  const selectedPatient = useMemo(
-    () => patients.find((p) => p.id === selectedPatientId) ?? patients[0] ?? null,
-    [patients, selectedPatientId],
+  const swipeCardRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    dx: number;
+    startTime: number;
+    lock: "x" | "y" | null;
+  }>({ pointerId: null, startX: 0, startY: 0, dx: 0, startTime: 0, lock: null });
+
+  const focusedIndex = useMemo(
+    () => (focusedPatientId ? patients.findIndex((p) => p.id === focusedPatientId) : -1),
+    [focusedPatientId, patients],
   );
+  const focusedPatient = focusedIndex >= 0 ? patients[focusedIndex] : null;
 
-  const selectedPatientSummary = useMemo(
+  const focusedPatientSummary = useMemo(
     () =>
-      selectedPatient
+      focusedPatient
         ? {
-            id: selectedPatient.id,
-            bed_number: selectedPatient.bed_number,
-            full_name: selectedPatient.full_name,
+            id: focusedPatient.id,
+            bed_number: focusedPatient.bed_number,
+            full_name: focusedPatient.full_name,
           }
         : null,
-    [selectedPatient],
+    [focusedPatient],
   );
 
   const dosesByPatient = useMemo(() => {
@@ -376,9 +425,25 @@ export function NurseWorkspace({
     return map;
   }, [doses]);
 
+  const questionCountsByPatient = useMemo(() => {
+    const open = new Map<string, number>();
+    const urgent = new Map<string, number>();
+    for (const q of questions) {
+      if (q.status !== "open") continue;
+      open.set(q.patient_id, (open.get(q.patient_id) ?? 0) + 1);
+      if (q.urgent) urgent.set(q.patient_id, (urgent.get(q.patient_id) ?? 0) + 1);
+    }
+    return { open, urgent };
+  }, [questions]);
+
+  const totalOpenQuestions = useMemo(
+    () => questions.filter((q) => q.status === "open").length,
+    [questions],
+  );
+
   const selectedDoses = useMemo(
-    () => dosesByPatient.get(selectedPatient?.id ?? "") ?? [],
-    [dosesByPatient, selectedPatient],
+    () => dosesByPatient.get(focusedPatient?.id ?? "") ?? [],
+    [dosesByPatient, focusedPatient],
   );
 
   const upcomingDoses = selectedDoses.filter((d) => d.status === "due");
@@ -386,8 +451,16 @@ export function NurseWorkspace({
     .filter((d) => d.status !== "due" && d.status !== "cancelled")
     .slice(0, 10);
 
-  function selectPatient(patientId: string) {
-    setSelectedPatientId(patientId);
+  function openBed(patientId: string) {
+    setFocusedPatientId(patientId);
+    setConfirmedIdentity(false);
+    setOpenReasonDoseId(null);
+    setError(null);
+    setSuccess(null);
+  }
+
+  function backToWard() {
+    setFocusedPatientId(null);
     setConfirmedIdentity(false);
     setOpenReasonDoseId(null);
     setError(null);
@@ -395,7 +468,7 @@ export function NurseWorkspace({
   }
 
   async function recordDose(dose: NurseDose, status: RecordDoseStatus, reason?: string) {
-    if (!confirmedIdentity || !selectedPatient) {
+    if (!confirmedIdentity || !focusedPatient) {
       setError("Confirm the patient bed number and full name first.");
       return;
     }
@@ -430,13 +503,60 @@ export function NurseWorkspace({
         return next;
       });
       setSuccess(
-        `Recorded ${dose.drug_name} ${dose.dose} as ${status} for Bed ${selectedPatient.bed_number}.`,
+        `Recorded ${dose.drug_name} ${dose.dose} as ${status} for Bed ${focusedPatient.bed_number}.`,
       );
       router.refresh();
     } catch {
       setError("Network error while recording dose.");
     } finally {
       setSubmittingId(null);
+    }
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest("input, button, textarea, label, a")) return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime: performance.now(),
+      dx: 0,
+      lock: null,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    const card = swipeCardRef.current;
+    if (!card || drag.pointerId !== e.pointerId || focusedIndex < 0) return;
+    const mx = e.clientX - drag.startX;
+    const my = e.clientY - drag.startY;
+    if (!drag.lock && Math.hypot(mx, my) > 10) {
+      drag.lock = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+    }
+    if (drag.lock !== "x") return;
+    card.style.transition = "none";
+    const atEdge =
+      (focusedIndex === 0 && mx > 0) || (focusedIndex === patients.length - 1 && mx < 0);
+    drag.dx = atEdge ? mx * 0.22 : mx;
+    card.style.transform = `translateX(${drag.dx}px)`;
+  }
+
+  function handlePointerEnd(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    const card = swipeCardRef.current;
+    if (!card || drag.pointerId !== e.pointerId || focusedIndex < 0) return;
+    if (card.hasPointerCapture(e.pointerId)) card.releasePointerCapture(e.pointerId);
+    const v = drag.dx / Math.max(1, performance.now() - drag.startTime);
+    const shouldSwitch = Math.abs(drag.dx) > card.offsetWidth * 0.24 || Math.abs(v) > 0.5;
+    card.style.transition = "transform 260ms var(--ease-out)";
+    card.style.transform = "";
+    drag.pointerId = null;
+    if (shouldSwitch && drag.dx < 0 && focusedIndex < patients.length - 1) {
+      openBed(patients[focusedIndex + 1].id);
+    } else if (shouldSwitch && drag.dx > 0 && focusedIndex > 0) {
+      openBed(patients[focusedIndex - 1].id);
     }
   }
 
@@ -452,28 +572,33 @@ export function NurseWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-10">
+      {/* Top status bar */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Nurse station</h1>
+          <h1 className="font-display text-3xl leading-tight font-semibold tracking-[-0.025em] text-ink">
+            {focusedPatient ? `Bed ${focusedPatient.bed_number}` : "Nurse ward overview"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Confirm bed and patient name before recording each dispensed dose.
+            {focusedPatient
+              ? "Confirm bed and patient name before recording each dispensed dose."
+              : "Tap any bed to open doses, vitals, and family questions."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <TotalOverdueBadge doses={doses} />
           {realtimeStatus === "connected" ? (
-            <Badge variant="given" className="gap-1.5 px-3 py-1.5">
+            <Badge variant="given" className="px-3 py-1.5">
               <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               Live sync on
             </Badge>
           ) : realtimeStatus === "error" ? (
-            <Badge variant="overdue" className="gap-1.5 px-3 py-1.5" role="status">
+            <Badge variant="overdue" className="px-3 py-1.5" role="status">
               <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               Sync disconnected — refresh page
             </Badge>
           ) : (
-            <Badge variant="neutral" className="gap-1.5 px-3 py-1.5">
+            <Badge variant="neutral" className="px-3 py-1.5">
               <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               Connecting sync...
             </Badge>
@@ -481,56 +606,149 @@ export function NurseWorkspace({
         </div>
       </div>
 
-      <section aria-label="Ward grid" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
-        {patients.map((patient) => (
-          <WardBedButton
-            key={patient.id}
-            patient={patient}
-            patientDoses={dosesByPatient.get(patient.id) ?? []}
-            isSelected={patient.id === selectedPatient?.id}
-            onSelect={() => selectPatient(patient.id)}
-          />
-        ))}
-      </section>
+      {/* Ward Grid overview */}
+      {!focusedPatient ? (
+        <div className="space-y-6">
+          <section
+            aria-label="Ward grid"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]"
+          >
+            {patients.map((patient) => (
+              <WardBedCard
+                key={patient.id}
+                patient={patient}
+                patientDoses={dosesByPatient.get(patient.id) ?? []}
+                openQuestionCount={questionCountsByPatient.open.get(patient.id) ?? 0}
+                urgentQuestionCount={questionCountsByPatient.urgent.get(patient.id) ?? 0}
+                onSelect={() => openBed(patient.id)}
+              />
+            ))}
+          </section>
 
-      {selectedPatient && selectedPatientSummary ? (
-        <>
-          <Card className="border-border">
+          <NurseQuestionsInbox questions={questions} />
+        </div>
+      ) : (
+        /* Single-patient Focus View */
+        <div className="space-y-5">
+          {/* Focus navigation strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={backToWard}
+              className="min-h-11 bg-surface"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Ward ({patients.length})
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  openBed(patients[(focusedIndex - 1 + patients.length) % patients.length].id)
+                }
+                aria-label="Previous bed"
+                className="min-h-11 bg-surface px-3 font-mono"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                {patients[(focusedIndex - 1 + patients.length) % patients.length].bed_number}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openBed(patients[(focusedIndex + 1) % patients.length].id)}
+                aria-label="Next bed"
+                className="min-h-11 bg-surface px-3 font-mono"
+              >
+                {patients[(focusedIndex + 1) % patients.length].bed_number}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Mobile / portrait tablet (<=1024px) sheet triggers */}
+          <div className="flex flex-wrap gap-2 lg:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setVitalsSheetOpen(true)}
+              className="min-h-12 flex-1 bg-surface"
+            >
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              Vitals &amp; handoff
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setInboxSheetOpen(true)}
+              className="min-h-12 flex-1 bg-surface"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Questions ({totalOpenQuestions})
+            </Button>
+          </div>
+
+          <Card className={cn(focusedPatient.allergies.length > 0 && "paper-card-urgent")}>
             <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <CardTitle className="text-xl [overflow-wrap:anywhere] text-ink">
-                    Bed {selectedPatient.bed_number} - {selectedPatient.full_name}
-                  </CardTitle>
-                  <CardDescription className="text-muted-foreground">
-                    Overdue is computed for due doses more than 30 minutes past scheduled time (IST).
-                  </CardDescription>
+              <div
+                ref={swipeCardRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
+                className="cursor-grab touch-pan-y will-change-transform select-none active:cursor-grabbing"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <Medallion
+                        label={focusedPatient.bed_number}
+                        tone={focusedPatient.allergies.length > 0 ? "overdue" : "ready"}
+                      />
+                      {focusedPatient.allergies.length > 0 ? (
+                        <Badge variant="overdue">
+                          <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          Allergy: {focusedPatient.allergies.join(", ")}
+                        </Badge>
+                      ) : (
+                        <Badge variant="given">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          No recorded allergies
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="text-2xl [overflow-wrap:anywhere] text-ink sm:text-3xl">
+                      {focusedPatient.full_name}
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      Overdue triggers 30 minutes past scheduled IST time. Swipe header to switch
+                      bed.
+                    </CardDescription>
+                  </div>
                 </div>
-                {selectedPatient.allergies.length > 0 ? (
-                  <Badge variant="overdue" className="max-w-full shrink-0 gap-1.5 px-3 py-1.5 text-sm">
-                    <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Allergy: {selectedPatient.allergies.join(", ")}
-                  </Badge>
-                ) : null}
               </div>
 
-              <label className="mt-4 flex min-h-[52px] cursor-pointer items-start gap-3 rounded-[10px] border border-primary/40 bg-primary-soft px-4 py-3 text-sm font-semibold text-ink">
+              <label className="mt-4 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] border-brand/30 bg-primary-soft px-4 py-3 text-sm font-semibold text-ink">
                 <Checkbox
-                  className="mt-0.5"
                   checked={confirmedIdentity}
                   onCheckedChange={(checked) => setConfirmedIdentity(checked === true)}
                 />
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  I confirmed Bed {selectedPatient.bed_number} and patient name{" "}
-                  <strong>{selectedPatient.full_name}</strong>.
+                  I confirmed Bed {focusedPatient.bed_number} and patient name{" "}
+                  <strong>{focusedPatient.full_name}</strong>.
                 </span>
               </label>
             </CardHeader>
 
             <CardContent className="space-y-6">
               {error ? (
-                <Alert className="border-danger-border bg-danger-bg text-danger-ink">
-                  <AlertDescription className="font-medium text-danger-ink">{error}</AlertDescription>
+                <Alert variant="destructive">
+                  <AlertDescription className="font-medium">{error}</AlertDescription>
                 </Alert>
               ) : null}
 
@@ -544,37 +762,39 @@ export function NurseWorkspace({
               ) : null}
 
               <div className="space-y-3">
-                <h2 className="text-base font-bold text-ink tabular-nums">
+                <h2 className="font-display text-xl font-semibold text-ink tabular-nums">
                   Due doses ({upcomingDoses.length})
                 </h2>
                 {upcomingDoses.length > 0 ? (
                   <ul className="space-y-3">
-                    {upcomingDoses.map((dose) => (
-                      <DueDoseItem
-                        key={dose.id}
-                        dose={dose}
-                        confirmedIdentity={confirmedIdentity}
-                        submitting={submittingId === dose.id}
-                        reasonOpen={openReasonDoseId === dose.id}
-                        pendingStatus={pendingStatus}
-                        reasonDraft={reasonDrafts[dose.id] ?? ""}
-                        onMarkGiven={() => void recordDose(dose, "given")}
-                        onOpenReason={(status) => {
-                          setPendingStatus(status);
-                          setOpenReasonDoseId(dose.id);
-                        }}
-                        onReasonChange={(value) =>
-                          setReasonDrafts((prev) => ({
-                            ...prev,
-                            [dose.id]: value,
-                          }))
-                        }
-                        onConfirmReason={() =>
-                          void recordDose(dose, pendingStatus, reasonDrafts[dose.id])
-                        }
-                        onCancelReason={() => setOpenReasonDoseId(null)}
-                      />
-                    ))}
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {upcomingDoses.map((dose) => (
+                        <DueDoseItem
+                          key={dose.id}
+                          dose={dose}
+                          confirmedIdentity={confirmedIdentity}
+                          submitting={submittingId === dose.id}
+                          reasonOpen={openReasonDoseId === dose.id}
+                          pendingStatus={pendingStatus}
+                          reasonDraft={reasonDrafts[dose.id] ?? ""}
+                          onMarkGiven={() => void recordDose(dose, "given")}
+                          onOpenReason={(status) => {
+                            setPendingStatus(status);
+                            setOpenReasonDoseId(dose.id);
+                          }}
+                          onReasonChange={(value) =>
+                            setReasonDrafts((prev) => ({
+                              ...prev,
+                              [dose.id]: value,
+                            }))
+                          }
+                          onConfirmReason={() =>
+                            void recordDose(dose, pendingStatus, reasonDrafts[dose.id])
+                          }
+                          onCancelReason={() => setOpenReasonDoseId(null)}
+                        />
+                      ))}
+                    </AnimatePresence>
                   </ul>
                 ) : (
                   <p className="text-sm text-muted-foreground">No due doses for this bed.</p>
@@ -582,20 +802,24 @@ export function NurseWorkspace({
               </div>
 
               {recordedDoses.length > 0 ? (
-                <div className="space-y-2.5 border-t border-border pt-4">
-                  <h2 className="text-base font-bold text-ink">Recent recorded doses</h2>
+                <div className="space-y-2.5 border-t border-border-soft pt-4">
+                  <h2 className="font-display text-xl font-semibold text-ink">
+                    Recent recorded doses
+                  </h2>
                   <ul className="space-y-2">
                     {recordedDoses.map((dose) => (
                       <li
                         key={dose.id}
-                        className="flex flex-wrap items-start justify-between gap-2 rounded-[14px] border border-border bg-white px-4 py-3"
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-[14px] border border-border-soft bg-canvas px-4 py-3"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold [overflow-wrap:anywhere] text-ink tabular-nums">
-                            {dose.drug_name} {dose.dose} - scheduled {formatDateTimeIST(dose.due_at)} IST
+                          <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink tabular-nums">
+                            {dose.drug_name} {dose.dose} · {formatDateTimeIST(dose.due_at)} IST
                           </p>
-                          <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
-                            {dose.recorded_at ? `Recorded ${formatDateTimeIST(dose.recorded_at)} IST` : ""}
+                          <p className="font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
+                            {dose.recorded_at
+                              ? `Recorded ${formatDateTimeIST(dose.recorded_at)} IST`
+                              : ""}
                             {dose.reason ? ` · Reason: ${dose.reason}` : ""}
                           </p>
                         </div>
@@ -619,13 +843,68 @@ export function NurseWorkspace({
             </CardContent>
           </Card>
 
-          <NurseClinicalNotes
-            key={`notes-${selectedPatientSummary.id}`}
-            patient={selectedPatientSummary}
-            notes={clinicalNotesByPatient[selectedPatientSummary.id] ?? null}
-          />
-        </>
-      ) : null}
+          {/* Desktop inline Vitals & Inbox (>1024px) */}
+          {focusedPatientSummary ? (
+            <div className="hidden space-y-5 lg:block">
+              <NurseClinicalNotes
+                key={`notes-desktop-${focusedPatientSummary.id}`}
+                patient={focusedPatientSummary}
+                notes={clinicalNotesByPatient[focusedPatientSummary.id] ?? null}
+              />
+              <NurseQuestionsInbox questions={questions} />
+            </div>
+          ) : null}
+
+          {/* Narrow viewport (<=1024px) Slide-up Bottom Sheets */}
+          {focusedPatientSummary ? (
+            <>
+              <Dialog.Root open={vitalsSheetOpen} onOpenChange={setVitalsSheetOpen}>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/40" />
+                  <Dialog.Content className="sheet-motion fixed bottom-0 left-1/2 z-50 max-h-[86dvh] w-[min(760px,100%)] -translate-x-1/2 overflow-y-auto rounded-t-[28px] border-t border-border bg-canvas px-4 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))] shadow-2xl focus-visible:outline-2 focus-visible:outline-ring">
+                    <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
+                    <div className="mb-3 flex items-center justify-between px-1">
+                      <Dialog.Title className="font-display text-xl font-semibold text-ink">
+                        Vitals &amp; handoff · Bed {focusedPatientSummary.bed_number}
+                      </Dialog.Title>
+                      <Dialog.Close asChild>
+                        <Button type="button" variant="outline" size="sm" className="min-h-10">
+                          Close
+                        </Button>
+                      </Dialog.Close>
+                    </div>
+                    <NurseClinicalNotes
+                      key={`notes-sheet-${focusedPatientSummary.id}`}
+                      patient={focusedPatientSummary}
+                      notes={clinicalNotesByPatient[focusedPatientSummary.id] ?? null}
+                    />
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
+
+              <Dialog.Root open={inboxSheetOpen} onOpenChange={setInboxSheetOpen}>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="overlay-motion fixed inset-0 z-50 bg-ink/40" />
+                  <Dialog.Content className="sheet-motion fixed bottom-0 left-1/2 z-50 max-h-[86dvh] w-[min(760px,100%)] -translate-x-1/2 overflow-y-auto rounded-t-[28px] border-t border-border bg-canvas px-4 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))] shadow-2xl focus-visible:outline-2 focus-visible:outline-ring">
+                    <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
+                    <div className="mb-3 flex items-center justify-between px-1">
+                      <Dialog.Title className="font-display text-xl font-semibold text-ink">
+                        Family questions ({totalOpenQuestions} open)
+                      </Dialog.Title>
+                      <Dialog.Close asChild>
+                        <Button type="button" variant="outline" size="sm" className="min-h-10">
+                          Close
+                        </Button>
+                      </Dialog.Close>
+                    </div>
+                    <NurseQuestionsInbox questions={questions} />
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
+            </>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
