@@ -1,10 +1,10 @@
 "use client";
 
-import { memo, useTransition } from "react";
+import { memo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Activity, ClipboardList, Save } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ClipboardList, Loader2, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   createClinicalNoteSchema,
+  type ClinicalNoteFeedback,
   type CreateClinicalNoteInput,
 } from "@/lib/clinical-notes";
 import { formatDateTimeIST } from "@/lib/orders";
@@ -27,6 +28,8 @@ export interface NurseClinicalNote {
   temp_c: number | string | null;
   spo2: number | null;
   note_text: string | null;
+  ai_feedback?: ClinicalNoteFeedback | null;
+  ai_feedback_at?: string | null;
   created_at: string;
   author_name: string;
 }
@@ -63,10 +66,27 @@ function formatTemp(value: number | string | null): string | null {
 function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
+  const [draftFeedback, setDraftFeedback] = useState<ClinicalNoteFeedback | null>(null);
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [reviewingNoteId, setReviewingNoteId] = useState<string | null>(null);
+  const [extraNotes, setExtraNotes] = useState<NurseClinicalNote[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [onlyWithNotes, setOnlyWithNotes] = useState(false);
+  const [feedbackByNoteId, setFeedbackByNoteId] = useState<Record<string, ClinicalNoteFeedback>>({});
+
+  const effectiveCursor =
+    extraNotes.length > 0
+      ? nextCursor
+      : notes && notes.length >= 10
+        ? (notes[notes.length - 1]?.created_at ?? null)
+        : null;
 
   const {
     register,
     handleSubmit,
+    getValues,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateClinicalNoteInput>({
@@ -97,7 +117,10 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
       const response = await fetch("/api/clinical-notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          aiFeedback: draftFeedback ?? null,
+        }),
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -105,6 +128,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
         return;
       }
       toast.success(`Saved vitals / handoff note for Bed ${patient.bed_number}.`);
+      setDraftFeedback(null);
       reset({
         patientId: patient.id,
         bpSystolic: null,
@@ -119,6 +143,115 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
       toast.error("Network error while saving vitals and handoff note.");
     }
   }
+
+  async function handleGetDraftFeedback() {
+    const values = getValues();
+    setFeedbackLoading(true);
+    try {
+      const response = await fetch("/api/clinical-notes/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: patient.id,
+          bpSystolic: values.bpSystolic ?? null,
+          bpDiastolic: values.bpDiastolic ?? null,
+          pulse: values.pulse ?? null,
+          tempC: values.tempC ?? null,
+          spo2: values.spo2 ?? null,
+          noteText: values.noteText ?? null,
+        }),
+      });
+      const data = (await response.json()) as {
+        feedback?: ClinicalNoteFeedback;
+        error?: string;
+      };
+      if (!response.ok || !data.feedback) {
+        toast.error(data.error ?? "Could not generate AI feedback.");
+        return;
+      }
+      setDraftFeedback(data.feedback);
+    } catch {
+      toast.error("Network error while requesting AI feedback.");
+    } finally {
+      setFeedbackLoading(false);
+    }
+  }
+
+  async function handleReviewSavedNote(note: NurseClinicalNote) {
+    setReviewingNoteId(note.id);
+    try {
+      const tempNum =
+        note.temp_c === null
+          ? null
+          : typeof note.temp_c === "number"
+            ? note.temp_c
+            : Number(note.temp_c);
+      const response = await fetch("/api/clinical-notes/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: patient.id,
+          noteId: note.id,
+          bpSystolic: note.bp_systolic,
+          bpDiastolic: note.bp_diastolic,
+          pulse: note.pulse,
+          tempC: Number.isFinite(tempNum) ? tempNum : null,
+          spo2: note.spo2,
+          noteText: note.note_text,
+        }),
+      });
+      const data = (await response.json()) as {
+        feedback?: ClinicalNoteFeedback;
+        error?: string;
+      };
+      if (!response.ok || !data.feedback) {
+        toast.error(data.error ?? "Could not review note.");
+        return;
+      }
+      setFeedbackByNoteId((prev) => ({ ...prev, [note.id]: data.feedback! }));
+      toast.success("AI feedback saved to note history.");
+    } catch {
+      toast.error("Network error while reviewing note.");
+    } finally {
+      setReviewingNoteId(null);
+    }
+  }
+
+  async function handleLoadMore() {
+    if (!effectiveCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        patientId: patient.id,
+        limit: "10",
+        cursor: effectiveCursor,
+      });
+      if (onlyWithNotes) params.set("onlyWithNotes", "true");
+      const response = await fetch(`/api/clinical-notes?${params.toString()}`);
+      const data = (await response.json()) as {
+        notes?: NurseClinicalNote[];
+        nextCursor?: string | null;
+        error?: string;
+      };
+      if (!response.ok || !data.notes) {
+        toast.error(data.error ?? "Could not load older notes.");
+        return;
+      }
+      setExtraNotes((prev) => [...prev, ...data.notes!]);
+      setNextCursor(data.nextCursor ?? null);
+    } catch {
+      toast.error("Network error while loading note history.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const allNotes = notes ? [...notes, ...extraNotes] : null;
+  const visibleNotes = allNotes
+    ? onlyWithNotes
+      ? allNotes.filter((n) => Boolean(n.note_text && n.note_text.trim().length > 0))
+      : allNotes
+    : null;
 
   return (
     <Card className="border-[#CBD5E1]">
@@ -250,22 +383,104 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
             </Alert>
           ) : null}
 
-          <Button
-            type="submit"
-            size="lg"
-            disabled={isSubmitting}
-            className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
-          >
-            <Save className="h-5 w-5" aria-hidden="true" />
-            {isSubmitting ? "Saving..." : "Save vitals & handoff note"}
-          </Button>
+          {draftFeedback ? (
+            <div className="space-y-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4 text-sm text-[#0F172A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-semibold text-[#1E40AF]">
+                  {draftFeedback.completeness === "complete" ? (
+                    <CheckCircle2 className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
+                  )}
+                  AI Handoff Review:{" "}
+                  {draftFeedback.completeness === "complete"
+                    ? "Complete"
+                    : "Needs more detail"}
+                </span>
+                {draftFeedback.suggestedNote ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setValue("noteText", draftFeedback.suggestedNote, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                    }}
+                  >
+                    Use suggested note
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-[#1E293B]">{draftFeedback.summary}</p>
+              {draftFeedback.clinicalFlags.length > 0 ? (
+                <div className="space-y-1">
+                  <p className="font-semibold text-[#991B1B]">Clinical flags:</p>
+                  <ul className="list-disc pl-5 text-[#991B1B]">
+                    {draftFeedback.clinicalFlags.map((flag) => (
+                      <li key={flag}>{flag}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {draftFeedback.missingElements.length > 0 ? (
+                <div className="space-y-1">
+                  <p className="font-semibold text-[#92400E]">Missing SBAR details:</p>
+                  <ul className="list-disc pl-5 text-[#92400E]">
+                    {draftFeedback.missingElements.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={isSubmitting || feedbackLoading}
+              onClick={handleGetDraftFeedback}
+              className="h-[52px] gap-2 rounded-[10px] border-[#CBD5E1] px-5 text-base font-semibold"
+            >
+              {feedbackLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-5 w-5 text-[#0B5CAD]" aria-hidden="true" />
+              )}
+              {feedbackLoading ? "Reviewing..." : "Get AI Feedback"}
+            </Button>
+
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isSubmitting}
+              className="h-[52px] gap-2 rounded-[10px] bg-[#0B5CAD] px-6 text-base font-semibold text-white hover:bg-[#084785]"
+            >
+              <Save className="h-5 w-5" aria-hidden="true" />
+              {isSubmitting ? "Saving..." : "Save vitals & handoff note"}
+            </Button>
+          </div>
         </form>
 
         <div className="space-y-2.5 border-t border-[#CBD5E1] pt-4">
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
-            <ClipboardList className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-            Recent notes for Bed {patient.bed_number}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
+              <ClipboardList className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+              Note history for Bed {patient.bed_number}
+            </h3>
+            <Button
+              type="button"
+              variant={onlyWithNotes ? "default" : "outline"}
+              size="sm"
+              onClick={() => setOnlyWithNotes((prev) => !prev)}
+            >
+              {onlyWithNotes ? "Showing notes only" : "Notes only"}
+            </Button>
+          </div>
           {notes === null ? (
             <div className="space-y-2">
               <Alert className="border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]">
@@ -283,53 +498,104 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
                 {retrying ? "Retrying..." : "Retry loading notes"}
               </Button>
             </div>
-          ) : notes.length === 0 ? (
+          ) : visibleNotes === null || visibleNotes.length === 0 ? (
             <p className="text-base text-[#475569]">
-              No vitals or handoff notes recorded yet for this bed.
+              {onlyWithNotes
+                ? "No handoff notes recorded yet for this bed."
+                : "No vitals or handoff notes recorded yet for this bed."}
             </p>
           ) : (
-            <ul className="space-y-2.5">
-              {notes.map((note) => {
-                const vitalItems = [
-                  note.bp_systolic !== null && note.bp_diastolic !== null
-                    ? `BP ${note.bp_systolic}/${note.bp_diastolic} mmHg`
-                    : null,
-                  note.pulse !== null ? `Pulse ${note.pulse} bpm` : null,
-                  note.temp_c !== null ? `Temp ${formatTemp(note.temp_c)}` : null,
-                  note.spo2 !== null ? `SpO2 ${note.spo2}%` : null,
-                ].filter((item): item is string => item !== null);
+            <div className="space-y-3">
+              <ul className="space-y-2.5">
+                {visibleNotes.map((note) => {
+                  const vitalItems = [
+                    note.bp_systolic !== null && note.bp_diastolic !== null
+                      ? `BP ${note.bp_systolic}/${note.bp_diastolic} mmHg`
+                      : null,
+                    note.pulse !== null ? `Pulse ${note.pulse} bpm` : null,
+                    note.temp_c !== null ? `Temp ${formatTemp(note.temp_c)}` : null,
+                    note.spo2 !== null ? `SpO2 ${note.spo2}%` : null,
+                  ].filter((item): item is string => item !== null);
+                  const noteFeedback = feedbackByNoteId[note.id] ?? note.ai_feedback ?? null;
 
-                return (
-                  <li
-                    key={note.id}
-                    className="space-y-2 rounded-xl border border-[#CBD5E1] bg-white p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#0F172A]">
-                        {note.author_name}
-                      </span>
-                      <span className="text-xs text-[#475569]">
-                        {formatDateTimeIST(note.created_at)} IST
-                      </span>
-                    </div>
-                    {vitalItems.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {vitalItems.map((item) => (
-                          <Badge key={item} variant="dispensed">
-                            {item}
-                          </Badge>
-                        ))}
+                  return (
+                    <li
+                      key={note.id}
+                      className="space-y-2 rounded-xl border border-[#CBD5E1] bg-white p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-[#0F172A]">
+                          {note.author_name}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-[#475569]">
+                            {formatDateTimeIST(note.created_at)} IST
+                          </span>
+                          {!noteFeedback ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={reviewingNoteId === note.id}
+                              onClick={() => handleReviewSavedNote(note)}
+                              className="h-7 gap-1 px-2 text-xs"
+                            >
+                              {reviewingNoteId === note.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Sparkles className="h-3 w-3 text-[#0B5CAD]" aria-hidden="true" />
+                              )}
+                              Review with AI
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
-                    ) : null}
-                    {note.note_text ? (
-                      <p className="whitespace-pre-line text-base text-[#0F172A]">
-                        {note.note_text}
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+                      {vitalItems.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {vitalItems.map((item) => (
+                            <Badge key={item} variant="dispensed">
+                              {item}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
+                      {note.note_text ? (
+                        <p className="whitespace-pre-line text-base text-[#0F172A]">
+                          {note.note_text}
+                        </p>
+                      ) : null}
+                      {noteFeedback ? (
+                        <div className="space-y-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#334155]">
+                          <div className="font-semibold text-[#0F172A]">
+                            AI Feedback:{" "}
+                            {noteFeedback.completeness === "complete"
+                              ? "Complete"
+                              : "Needs detail"}
+                          </div>
+                          <p>{noteFeedback.summary}</p>
+                          {noteFeedback.clinicalFlags.length > 0 ? (
+                            <p className="text-[#991B1B]">
+                              Flags: {noteFeedback.clinicalFlags.join(" • ")}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {effectiveCursor ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loadingMore}
+                  onClick={handleLoadMore}
+                  className="w-full"
+                >
+                  {loadingMore ? "Loading older notes..." : "Load older notes"}
+                </Button>
+              ) : null}
+            </div>
           )}
         </div>
       </CardContent>
