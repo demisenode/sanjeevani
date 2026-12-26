@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
+import {
+  parseJsonBody,
+  requireActiveClinicalAdmission,
+  requireStaffRole,
+  safeRpcErrorResponse,
+} from "@/lib/api";
 import { createOrderSchema, findOrderWarnings } from "@/lib/orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -16,26 +21,14 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
-    .select("id, allergies, status")
-    .eq("id", input.patientId)
-    .single();
-
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
-  }
-  if (patient.status !== "admitted") {
-    return NextResponse.json(
-      { error: "Orders can only be created for admitted patients." },
-      { status: 409 },
-    );
-  }
+  const gate = await requireActiveClinicalAdmission(supabase, input.admissionId, "Orders");
+  if (gate.error) return gate.error;
+  const { admission } = gate;
 
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
     .select("drug_name")
-    .eq("patient_id", input.patientId)
+    .eq("admission_id", input.admissionId)
     .in("status", ["prescribed", "dispensed"]);
 
   if (ordersError) {
@@ -48,7 +41,7 @@ export async function POST(request: Request) {
 
   const warnings = findOrderWarnings(
     input.drugName,
-    patient.allergies,
+    admission.allergies,
     (activeOrders ?? []).map((row) => row.drug_name),
   );
 
@@ -64,7 +57,7 @@ export async function POST(request: Request) {
   }
 
   const { data: orderId, error: rpcError } = await supabase.rpc("create_order", {
-    p_patient: input.patientId,
+    p_admission: input.admissionId,
     p_drug: input.drugName,
     p_dose: input.dose,
     p_route: input.route,

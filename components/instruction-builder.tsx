@@ -65,19 +65,21 @@ interface DraftResponse {
 }
 
 interface InstructionBuilderProps {
-  patientId: string;
+  admissionId: string;
   bedNumber: string;
   preferredLanguage: string;
   activeOrderCount: number;
   demoMode: boolean;
+  lockedReason?: string | null;
 }
 
 export function InstructionBuilder({
-  patientId,
+  admissionId,
   bedNumber,
   preferredLanguage,
   activeOrderCount,
   demoMode,
+  lockedReason = null,
 }: InstructionBuilderProps) {
   const preferredIsSupported = (AVAILABLE_INSTRUCTION_LANGUAGES as readonly string[]).includes(
     preferredLanguage,
@@ -118,7 +120,7 @@ export function InstructionBuilder({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientId,
+          admissionId,
           language,
           adviceEn,
           translationMode: modeToUse,
@@ -183,7 +185,11 @@ export function InstructionBuilder({
   }
 
   const canPublish =
-    draft !== null && draft.checks.ok && draft.status === "draft" && !publishedAt;
+    draft !== null &&
+    draft.checks.ok &&
+    draft.status === "draft" &&
+    !publishedAt &&
+    !lockedReason;
 
   return (
     <Card>
@@ -230,6 +236,14 @@ export function InstructionBuilder({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {lockedReason ? (
+          <Alert className="border-warn-border bg-warn-bg text-warn-ink">
+            <AlertTriangle className="h-4 w-4 text-warn-ink" aria-hidden="true" />
+            <AlertDescription className="font-medium text-warn-ink">
+              {lockedReason}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="instructionLang">Family language</Label>
@@ -364,7 +378,7 @@ export function InstructionBuilder({
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
-            disabled={loading || activeOrderCount === 0}
+            disabled={loading || activeOrderCount === 0 || Boolean(lockedReason)}
             onClick={() => void buildDraft(false)}
             size="lg"
           >
@@ -380,7 +394,7 @@ export function InstructionBuilder({
             <Button
               type="button"
               variant="outline"
-              disabled={loading || activeOrderCount === 0}
+              disabled={loading || activeOrderCount === 0 || Boolean(lockedReason)}
               onClick={() => void buildDraft(true)}
               className="border-warn-border bg-warn-bg text-sm font-bold text-warn-ink hover:bg-warn-surface"
             >
@@ -433,7 +447,7 @@ export function InstructionBuilder({
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={loading}
+                        disabled={loading || Boolean(lockedReason)}
                         onClick={() =>
                           void buildDraft(
                             false,

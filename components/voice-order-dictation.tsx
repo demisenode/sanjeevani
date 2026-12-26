@@ -21,21 +21,23 @@ export interface VoiceDraftResult {
 }
 
 interface VoiceOrderDictationProps {
-  patientId: string;
+  admissionId: string;
   bedNumber?: string;
   patientName?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onDraftReady: (result: VoiceDraftResult) => void;
+  disabled?: boolean;
 }
 
 export function VoiceOrderDictation({
-  patientId,
+  admissionId,
   bedNumber,
   patientName,
   open: controlledOpen,
   onOpenChange,
   onDraftReady,
+  disabled = false,
 }: VoiceOrderDictationProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -60,7 +62,7 @@ export function VoiceOrderDictation({
       const response = await fetch("/api/orders/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patientId, transcript: trimmed }),
+        body: JSON.stringify({ admissionId, transcript: trimmed }),
       });
       const payload = (await response.json()) as {
         draft?: ExtractedOrder;
@@ -95,7 +97,7 @@ export function VoiceOrderDictation({
         "audio",
         new File([blob], `dictation.${ext}`, { type: mimeType || "audio/webm" }),
       );
-      formData.append("patientId", patientId);
+      formData.append("admissionId", admissionId);
       formData.append("mode", "codemix");
 
       const response = await fetch("/api/sarvam/transcribe", {
@@ -180,7 +182,12 @@ export function VoiceOrderDictation({
         </div>
 
         <Dialog.Trigger asChild>
-          <Button type="button" variant="outline" className="min-h-12 bg-surface px-5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            className="min-h-12 bg-surface px-5"
+          >
             <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
             <span>{recording ? `Recording (${elapsedSeconds}s)` : "Speak order"}</span>
           </Button>
@@ -275,7 +282,7 @@ export function VoiceOrderDictation({
           <div className="mt-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
-                htmlFor={`voice-transcript-${patientId}`}
+                htmlFor={`voice-transcript-${admissionId}`}
                 className="text-sm font-semibold text-muted-foreground"
               >
                 Transcript or manual text fallback
@@ -283,7 +290,7 @@ export function VoiceOrderDictation({
               <Badge variant="neutral">English / Hinglish</Badge>
             </div>
             <Textarea
-              id={`voice-transcript-${patientId}`}
+              id={`voice-transcript-${admissionId}`}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               rows={2}

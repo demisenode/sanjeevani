@@ -88,21 +88,21 @@ test("expandFrequencyDefaults fills code-table times only when model left times 
 test("extractRequestSchema rejects blank transcript and invalid UUID", () => {
   assert.equal(
     extractRequestSchema.safeParse({
-      patientId: "not-a-uuid",
+      admissionId: "not-a-uuid",
       transcript: "Paracetamol 500 mg",
     }).success,
     false,
   );
   assert.equal(
     extractRequestSchema.safeParse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       transcript: "   ",
     }).success,
     false,
   );
   assert.equal(
     extractRequestSchema.safeParse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       transcript: "Paracetamol 500 mg BD for 3 days",
     }).success,
     true,

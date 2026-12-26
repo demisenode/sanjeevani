@@ -449,11 +449,23 @@ export function FamilyBedsideView({
                   </p>
                   <Badge
                     variant={
-                      q.status === "answered" ? "given" : q.urgent ? "overdue" : "prescribed"
+                      q.status === "answered"
+                        ? "given"
+                        : q.status === "closed"
+                          ? "neutral"
+                          : q.urgent
+                            ? "overdue"
+                            : "prescribed"
                     }
                     className="shrink-0"
                   >
-                    {q.status === "answered" ? "Replied" : q.urgent ? "Urgent" : "Waiting"}
+                    {q.status === "answered"
+                      ? "Replied"
+                      : q.status === "closed"
+                        ? "Closed"
+                        : q.urgent
+                          ? "Urgent"
+                          : "Waiting"}
                   </Badge>
                 </div>
                 {q.replyText ? (

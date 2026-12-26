@@ -4,9 +4,11 @@ import {
   OVERDUE_THRESHOLD_MS,
   createOrderSchema,
   dispenseOrderSchema,
+  findAllergyConflicts,
   findOrderWarnings,
   formatDateTimeIST,
   formatTimeIST,
+  isActiveOrderStatus,
   isDoseOverdue,
   recordDoseSchema,
 } from "../lib/orders";
@@ -43,6 +45,23 @@ test("findOrderWarnings returns empty when no allergy or duplicate matches", () 
   assert.deepEqual(findOrderWarnings("Cetirizine", ["Penicillin"], ["Paracetamol"]), []);
 });
 
+test("completed and stopped orders are not active; prescribed and dispensed are active", () => {
+  assert.equal(isActiveOrderStatus("prescribed"), true);
+  assert.equal(isActiveOrderStatus("dispensed"), true);
+  assert.equal(isActiveOrderStatus("completed"), false);
+  assert.equal(isActiveOrderStatus("stopped"), false);
+});
+
+test("findAllergyConflicts flags active drugs matching recorded allergies once", () => {
+  const conflicts = findAllergyConflicts(
+    ["Penicillin"],
+    ["Amoxicillin (Penicillin)", "Paracetamol", "penicillin V"],
+  );
+  assert.equal(conflicts.length, 2);
+  assert.equal(conflicts.every((warning) => warning.kind === "allergy"), true);
+  assert.deepEqual(findAllergyConflicts([], ["Paracetamol"]), []);
+});
+
 test("isDoseOverdue triggers strictly after 30 minutes for due doses only", () => {
   const now = Date.parse("2026-12-26T09:00:00Z");
   const exactlyThirty = new Date(now - OVERDUE_THRESHOLD_MS).toISOString();
@@ -58,7 +77,7 @@ test("isDoseOverdue triggers strictly after 30 minutes for due doses only", () =
 
 test("createOrderSchema validates HH:MM times, deduplicates, and sorts", () => {
   const parsed = createOrderSchema.parse({
-    patientId: "11111111-1111-4111-8111-111111111111",
+    admissionId: "11111111-1111-4111-8111-111111111111",
     drugName: "Paracetamol",
     dose: "500 mg",
     route: "Oral",
@@ -71,7 +90,7 @@ test("createOrderSchema validates HH:MM times, deduplicates, and sorts", () => {
 
   assert.equal(
     createOrderSchema.safeParse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       drugName: "Paracetamol",
       dose: "500 mg",
       route: "Oral",

@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
   const rawLanguage = formData.get("languageCode");
   const parsedMeta = transcribeMetaSchema.safeParse({
-    patientId: formData.get("patientId"),
+    admissionId: formData.get("admissionId"),
     mode: formData.get("mode") ?? "codemix",
     languageCode:
       typeof rawLanguage === "string" && rawLanguage.trim().length > 0
@@ -65,16 +65,16 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
     .select("id, language, status")
-    .eq("id", parsedMeta.data.patientId)
+    .eq("id", parsedMeta.data.admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Transcription is only available for admitted patients." },
       { status: 409 },
@@ -84,13 +84,13 @@ export async function POST(request: Request) {
   const { data: activeOrders } = await supabase
     .from("medication_orders")
     .select("drug_name")
-    .eq("patient_id", parsedMeta.data.patientId)
+    .eq("admission_id", parsedMeta.data.admissionId)
     .in("status", ["prescribed", "dispensed"]);
 
   const keyterms = buildKeyterms((activeOrders ?? []).map((row) => row.drug_name));
   const languageCode =
     parsedMeta.data.languageCode ??
-    (isSupportedLanguage(patient.language) ? patient.language : undefined);
+    (isSupportedLanguage(admission.language) ? admission.language : undefined);
 
   try {
     const result = await transcribeAudio({

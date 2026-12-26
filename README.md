@@ -213,6 +213,7 @@ All seeded accounts and patients are **invented demo data**.
 | Doctor | `doctor@sanjeevani.demo` | `/doctor` |
 | Nurse | `nurse@sanjeevani.demo` | `/nurse` |
 | Dispensary | `dispensary@sanjeevani.demo` | `/dispensary` |
+| Receptionist | `receptionist@sanjeevani.demo` | `/reception` |
 
 Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (bn-IN), `104` (te-IN), `105` (hi-IN).
 
@@ -232,7 +233,7 @@ Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (b
 npm run dev         # Start local development server
 npm run typecheck   # Run TypeScript compiler check
 npm run lint        # Run ESLint
-npm test            # Run unit tests (node --import tsx --test; 71 tests passing)
+npm test            # Run unit tests (node --import tsx --test; 86 tests passing)
 npm run build       # Production build
 npm run seed        # Idempotent Supabase seed
 npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage

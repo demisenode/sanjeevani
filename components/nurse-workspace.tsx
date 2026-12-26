@@ -20,8 +20,13 @@ import {
   Radio,
   WifiOff,
 } from "lucide-react";
+import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
 import { Medallion } from "@/components/medallion";
 import { PRANA_EASE_OUT } from "@/components/motion-provider";
+import {
+  PatientDocumentsPanel,
+  type PatientDocumentRow,
+} from "@/components/patient-documents-panel";
 import {
   NurseClinicalNotes,
   type NurseClinicalNote,
@@ -50,16 +55,20 @@ import { cn } from "@/lib/utils";
 
 export interface NursePatient {
   id: string;
+  patient_id: string;
   bed_number: string;
   full_name: string;
   allergies: string[];
   language: string;
+  admitting_diagnosis: string | null;
+  clinically_cleared_at: string | null;
+  discharge_ready_at: string | null;
 }
 
 export interface NurseDose {
   id: string;
   order_id: string;
-  patient_id: string;
+  admission_id: string;
   drug_name: string;
   dose: string;
   route: string;
@@ -76,6 +85,8 @@ interface NurseWorkspaceProps {
   doses: NurseDose[];
   clinicalNotesByPatient: Record<string, NurseClinicalNote[]>;
   questions: InboxQuestion[];
+  activeDrugNamesByAdmission?: Record<string, string[]>;
+  documentsByAdmission?: Record<string, PatientDocumentRow[]>;
 }
 
 const NURSE_REALTIME_TABLES = [
@@ -84,6 +95,10 @@ const NURSE_REALTIME_TABLES = [
   "questions",
   "clinical_notes",
   "bedside_instructions",
+  "admissions",
+  "ward_beds",
+  "patient_documents",
+  "patient_document_versions",
 ] as const;
 
 let currentNowMs = Date.now();
@@ -371,6 +386,8 @@ export function NurseWorkspace({
   doses,
   clinicalNotesByPatient,
   questions,
+  activeDrugNamesByAdmission = {},
+  documentsByAdmission = {},
 }: NurseWorkspaceProps) {
   const router = useRouter();
   const realtimeStatus = useRealtimeStatus(NURSE_REALTIME_TABLES, "nurse-ward-updates");
@@ -418,9 +435,9 @@ export function NurseWorkspace({
   const dosesByPatient = useMemo(() => {
     const map = new Map<string, NurseDose[]>();
     for (const dose of doses) {
-      const list = map.get(dose.patient_id) ?? [];
+      const list = map.get(dose.admission_id) ?? [];
       list.push(dose);
-      map.set(dose.patient_id, list);
+      map.set(dose.admission_id, list);
     }
     return map;
   }, [doses]);
@@ -430,8 +447,8 @@ export function NurseWorkspace({
     const urgent = new Map<string, number>();
     for (const q of questions) {
       if (q.status !== "open") continue;
-      open.set(q.patient_id, (open.get(q.patient_id) ?? 0) + 1);
-      if (q.urgent) urgent.set(q.patient_id, (urgent.get(q.patient_id) ?? 0) + 1);
+      open.set(q.admission_id, (open.get(q.admission_id) ?? 0) + 1);
+      if (q.urgent) urgent.set(q.admission_id, (urgent.get(q.admission_id) ?? 0) + 1);
     }
     return { open, urgent };
   }, [questions]);
@@ -842,6 +859,24 @@ export function NurseWorkspace({
               ) : null}
             </CardContent>
           </Card>
+
+          {/* Shared clinical clearance + allergy conflict banner */}
+          <ClinicalClearancePanel
+            key={`clearance-${focusedPatient.id}`}
+            admissionId={focusedPatient.id}
+            bedNumber={focusedPatient.bed_number}
+            patientName={focusedPatient.full_name}
+            allergies={focusedPatient.allergies}
+            admittingDiagnosis={focusedPatient.admitting_diagnosis}
+            clinicallyClearedAt={focusedPatient.clinically_cleared_at}
+            activeDrugNames={activeDrugNamesByAdmission[focusedPatient.id] ?? []}
+          />
+
+          <PatientDocumentsPanel
+            key={`docs-${focusedPatient.id}`}
+            documents={documentsByAdmission[focusedPatient.id] ?? []}
+            bedNumber={focusedPatient.bed_number}
+          />
 
           {/* Desktop inline Vitals & Inbox (>1024px) */}
           {focusedPatientSummary ? (

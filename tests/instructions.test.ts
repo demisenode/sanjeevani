@@ -57,7 +57,7 @@ function makeWav(fmt: Buffer, data: Buffer): Buffer {
 
 test("draftInstructionSchema validates UUID, supported language, and defaults", () => {
   const parsed = draftInstructionSchema.parse({
-    patientId: "11111111-1111-4111-8111-111111111111",
+    admissionId: "11111111-1111-4111-8111-111111111111",
     language: "hi-IN",
     adviceEn: "  Drink warm water.  ",
   });
@@ -67,7 +67,7 @@ test("draftInstructionSchema validates UUID, supported language, and defaults", 
 
   assert.equal(
     draftInstructionSchema.parse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       language: "hi-IN",
       translationMode: "modern-colloquial",
     }).translationMode,
@@ -76,7 +76,7 @@ test("draftInstructionSchema validates UUID, supported language, and defaults", 
 
   assert.equal(
     draftInstructionSchema.safeParse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       language: "hi-IN",
       translationMode: "poetic",
     }).success,
@@ -85,7 +85,7 @@ test("draftInstructionSchema validates UUID, supported language, and defaults", 
 
   assert.equal(
     draftInstructionSchema.safeParse({
-      patientId: "11111111-1111-4111-8111-111111111111",
+      admissionId: "11111111-1111-4111-8111-111111111111",
       language: "fr-FR",
     }).success,
     false,

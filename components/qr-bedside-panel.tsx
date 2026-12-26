@@ -13,16 +13,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formatDateTimeIST } from "@/lib/orders";
 
 interface QrBedsidePanelProps {
-  patientId: string;
+  admissionId: string;
   bedNumber: string;
   /** Expiry ISO of an existing active (non-revoked, non-expired) link loaded from server. */
   initialExpiresAt?: string | null;
+  lockedReason?: string | null;
 }
 
 export function QrBedsidePanel({
-  patientId,
+  admissionId,
   bedNumber,
   initialExpiresAt = null,
+  lockedReason = null,
 }: QrBedsidePanelProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -45,7 +47,7 @@ export function QrBedsidePanel({
       const response = await fetch("/api/bedside-links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patientId }),
+        body: JSON.stringify({ admissionId }),
       });
       const payload = (await response.json()) as {
         url?: string;
@@ -81,7 +83,7 @@ export function QrBedsidePanel({
       const response = await fetch("/api/bedside-links/revoke", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patientId }),
+        body: JSON.stringify({ admissionId }),
       });
       if (!response.ok) {
         const msg = "Could not revoke links.";
@@ -141,7 +143,7 @@ export function QrBedsidePanel({
             {hasActiveLink ? (
               <AlertDialog.Root open={rotateDialogOpen} onOpenChange={setRotateDialogOpen}>
                 <AlertDialog.Trigger asChild>
-                  <Button type="button" disabled={loading}>
+                  <Button type="button" disabled={loading || Boolean(lockedReason)}>
                     {loading ? (
                       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                     ) : (
@@ -183,7 +185,11 @@ export function QrBedsidePanel({
                 </AlertDialog.Portal>
               </AlertDialog.Root>
             ) : (
-              <Button type="button" disabled={loading} onClick={() => void generateLink()}>
+              <Button
+                type="button"
+                disabled={loading || Boolean(lockedReason)}
+                onClick={() => void generateLink()}
+              >
                 {loading ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 ) : (
@@ -243,6 +249,14 @@ export function QrBedsidePanel({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {lockedReason ? (
+          <Alert className="border-warn-border bg-warn-bg text-warn-ink">
+            <AlertDescription className="font-medium text-warn-ink">
+              {lockedReason}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

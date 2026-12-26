@@ -14,8 +14,9 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const DEMO_EMAILS = [
   { label: "Doctor", email: "doctor@sanjeevani.demo" },
-  { label: "Pharmacy", email: "dispensary@sanjeevani.demo" },
   { label: "Nurse", email: "nurse@sanjeevani.demo" },
+  { label: "Pharmacy", email: "dispensary@sanjeevani.demo" },
+  { label: "Reception", email: "receptionist@sanjeevani.demo" },
 ] as const;
 
 const DEMO_PASSWORD = "SanjeevaniDemo!2026";
@@ -188,7 +189,7 @@ export function LoginForm() {
         <p className="text-sm font-semibold text-ink">
           Trying the demo? Tap a role to fill credentials
         </p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {DEMO_EMAILS.map((role) => (
             <Button
               key={role.label}

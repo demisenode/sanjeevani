@@ -21,7 +21,7 @@ export type ClinicalNoteFeedback = z.infer<typeof clinicalNoteFeedbackSchema>;
 
 export const createClinicalNoteSchema = z
   .object({
-    patientId: z.uuid("Invalid patient ID."),
+    admissionId: z.uuid("Invalid admission ID."),
     bpSystolic: optionalInt("Systolic BP", 40, 300),
     bpDiastolic: optionalInt("Diastolic BP", 20, 200),
     pulse: optionalInt("Pulse", 20, 250),
@@ -82,7 +82,7 @@ export const createClinicalNoteSchema = z
 export type CreateClinicalNoteInput = z.infer<typeof createClinicalNoteSchema>;
 
 export const clinicalNoteFeedbackRequestSchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
   noteId: z.uuid("Invalid note ID.").optional(),
   bpSystolic: optionalInt("Systolic BP", 40, 300),
   bpDiastolic: optionalInt("Diastolic BP", 20, 200),
@@ -107,7 +107,7 @@ export type ClinicalNoteFeedbackRequest = z.infer<
 >;
 
 export const clinicalNoteHistoryQuerySchema = z.object({
-  patientId: z.uuid("Invalid patient ID."),
+  admissionId: z.uuid("Invalid admission ID."),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().datetime({ offset: true }).optional(),
   onlyWithNotes: z

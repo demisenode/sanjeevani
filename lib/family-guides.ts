@@ -19,12 +19,12 @@ export interface FamilyApprovedGuide {
  * Used by the bedside page and by the polling endpoint so revoked guides disappear live.
  * Never selects diagnosis, full name, or UHID.
  */
-export async function loadFamilyGuides(patientId: string): Promise<FamilyApprovedGuide[]> {
+export async function loadFamilyGuides(admissionId: string): Promise<FamilyApprovedGuide[]> {
   const admin = createSupabaseAdminClient();
   const { data: instructionRows, error } = await admin
     .from("bedside_instructions")
     .select("language, translated, audio_path, status, approved_by, approved_at, checks")
-    .eq("patient_id", patientId)
+    .eq("admission_id", admissionId)
     .eq("status", "approved")
     .not("approved_by", "is", null)
     .order("approved_at", { ascending: false });

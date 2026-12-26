@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, requireStaffRole } from "@/lib/api";
+import { parseJsonBody, requireActiveClinicalAdmission, requireStaffRole } from "@/lib/api";
 import { LANGUAGE_LABELS } from "@/lib/constants";
 import { isDemoMode } from "@/lib/env";
 import { draftInstructionSchema } from "@/lib/instructions";
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, draftInstructionSchema);
   if (parsed.error) return parsed.error;
 
-  const { patientId, language, adviceEn, translationMode, demoTamper } = parsed.data;
+  const { admissionId, language, adviceEn, translationMode, demoTamper } = parsed.data;
 
   if (!hasNativeTemplate(language)) {
     const supported = supportedTemplateLanguages()
@@ -39,26 +39,13 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
-    .select("id, status")
-    .eq("id", patientId)
-    .single();
-
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
-  }
-  if (patient.status !== "admitted") {
-    return NextResponse.json(
-      { error: "Instructions can only be drafted for admitted patients." },
-      { status: 409 },
-    );
-  }
+  const gate = await requireActiveClinicalAdmission(supabase, admissionId, "Instructions");
+  if (gate.error) return gate.error;
 
   const { data: activeOrders, error: ordersError } = await supabase
     .from("medication_orders")
     .select("id, drug_name, dose, route, times, food, days, created_at")
-    .eq("patient_id", patientId)
+    .eq("admission_id", admissionId)
     .in("status", ["prescribed", "dispensed"])
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
@@ -154,7 +141,7 @@ export async function POST(request: Request) {
   const { data: rows, error: rpcError } = await supabase.rpc(
     "save_instruction_draft",
     {
-      p_patient: patientId,
+      p_admission: admissionId,
       p_language: language,
       p_source_en: sourceEn,
       p_translated: translated,

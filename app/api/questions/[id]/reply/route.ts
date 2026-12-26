@@ -30,31 +30,40 @@ export async function POST(
   const supabase = await createSupabaseServerClient();
   const { data: question, error: fetchError } = await supabase
     .from("questions")
-    .select("id, patient_id, language, status")
+    .select("id, admission_id, language, status")
     .eq("id", id)
     .single();
 
   if (fetchError || !question) {
     return NextResponse.json({ error: "Question not found." }, { status: 404 });
   }
-  if (question.status !== "open") {
+  if (question.status === "answered") {
     return NextResponse.json(
       { error: "This question has already been answered." },
       { status: 409 },
     );
+  }
+  if (question.status === "closed") {
+    return NextResponse.json(
+      { error: "This question was closed and can no longer be answered." },
+      { status: 409 },
+    );
+  }
+  if (question.status !== "open") {
+    return NextResponse.json({ error: "This question is not open." }, { status: 409 });
   }
 
   let targetLang: SupportedLanguage = "hi-IN";
   if (isSupportedLanguage(question.language)) {
     targetLang = question.language;
   } else {
-    const { data: patient } = await supabase
-      .from("patients")
+    const { data: admission } = await supabase
+      .from("admissions")
       .select("language")
-      .eq("id", question.patient_id)
+      .eq("id", question.admission_id)
       .single();
-    if (isSupportedLanguage(patient?.language)) {
-      targetLang = patient.language;
+    if (isSupportedLanguage(admission?.language)) {
+      targetLang = admission.language;
     }
   }
 
@@ -129,6 +138,12 @@ export async function POST(
     if (rpcError.code === "P0001" && rpcError.message === "question already answered") {
       return NextResponse.json(
         { error: "This question has already been answered." },
+        { status: 409 },
+      );
+    }
+    if (rpcError.code === "P0001" && rpcError.message === "question closed") {
+      return NextResponse.json(
+        { error: "This question was closed and can no longer be answered." },
         { status: 409 },
       );
     }

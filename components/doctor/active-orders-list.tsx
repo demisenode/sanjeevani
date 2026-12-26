@@ -72,6 +72,11 @@ export function ActiveOrdersList({
                           <Pill className="h-3 w-3" aria-hidden="true" />
                           Dispensed
                         </Badge>
+                      ) : order.status === "completed" ? (
+                        <Badge variant="given">
+                          <Pill className="h-3 w-3" aria-hidden="true" />
+                          Completed
+                        </Badge>
                       ) : (
                         <Badge variant="overdue">
                           <Square className="h-3 w-3" aria-hidden="true" />

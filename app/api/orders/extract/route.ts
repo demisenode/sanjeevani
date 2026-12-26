@@ -18,16 +18,16 @@ export async function POST(request: Request) {
   if (parsed.error) return parsed.error;
 
   const supabase = await createSupabaseServerClient();
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
     .select("id, status")
-    .eq("id", parsed.data.patientId)
+    .eq("id", parsed.data.admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Orders can only be extracted for admitted patients." },
       { status: 409 },
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const { data: activeOrders } = await supabase
     .from("medication_orders")
     .select("drug_name")
-    .eq("patient_id", parsed.data.patientId)
+    .eq("admission_id", parsed.data.admissionId)
     .in("status", ["prescribed", "dispensed"]);
 
   try {

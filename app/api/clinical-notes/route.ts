@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const parsed = clinicalNoteHistoryQuerySchema.safeParse({
-    patientId: searchParams.get("patientId"),
+    admissionId: searchParams.get("admissionId"),
     limit: searchParams.get("limit") ?? undefined,
     cursor: searchParams.get("cursor") ?? undefined,
     onlyWithNotes: searchParams.get("onlyWithNotes") ?? undefined,
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const { patientId, limit, cursor, onlyWithNotes } = parsed.data;
+  const { admissionId, limit, cursor, onlyWithNotes } = parsed.data;
   const supabase = await createSupabaseServerClient();
 
   let query = supabase
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     .select(
       "id, bp_systolic, bp_diastolic, pulse, temp_c, spo2, note_text, ai_feedback, ai_feedback_at, created_at, profiles:author_id(full_name)",
     )
-    .eq("patient_id", patientId)
+    .eq("admission_id", admissionId)
     .order("created_at", { ascending: false })
     .limit(limit + 1);
 
@@ -95,16 +95,16 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: patient, error: patientError } = await supabase
-    .from("patients")
+  const { data: admission, error: admissionError } = await supabase
+    .from("admissions")
     .select("id, status")
-    .eq("id", input.patientId)
+    .eq("id", input.admissionId)
     .single();
 
-  if (patientError || !patient) {
-    return NextResponse.json({ error: "Patient not found." }, { status: 404 });
+  if (admissionError || !admission) {
+    return NextResponse.json({ error: "Admission not found." }, { status: 404 });
   }
-  if (patient.status !== "admitted") {
+  if (admission.status !== "admitted") {
     return NextResponse.json(
       { error: "Notes can only be recorded for admitted patients." },
       { status: 409 },
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
   const { data: note, error: insertError } = await supabase
     .from("clinical_notes")
     .insert({
-      patient_id: input.patientId,
+      admission_id: input.admissionId,
       author_id: auth.session.userId,
       bp_systolic: input.bpSystolic ?? null,
       bp_diastolic: input.bpDiastolic ?? null,
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       ai_feedback: input.aiFeedback ?? null,
       ai_feedback_at: input.aiFeedback ? new Date().toISOString() : null,
     })
-    .select("id, patient_id, created_at")
+    .select("id, admission_id, created_at")
     .single();
 
   if (insertError) {

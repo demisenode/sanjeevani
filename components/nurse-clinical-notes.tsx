@@ -92,7 +92,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
   } = useForm<CreateClinicalNoteInput>({
     resolver: zodResolver(createClinicalNoteSchema),
     defaultValues: {
-      patientId: patient.id,
+      admissionId: patient.id,
       bpSystolic: null,
       bpDiastolic: null,
       pulse: null,
@@ -109,7 +109,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
     errors.tempC?.message ??
     errors.spo2?.message ??
     errors.noteText?.message ??
-    errors.patientId?.message ??
+    errors.admissionId?.message ??
     null;
 
   async function onSubmit(values: CreateClinicalNoteInput) {
@@ -130,7 +130,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
       toast.success(`Saved vitals / handoff note for Bed ${patient.bed_number}.`);
       setDraftFeedback(null);
       reset({
-        patientId: patient.id,
+        admissionId: patient.id,
         bpSystolic: null,
         bpDiastolic: null,
         pulse: null,
@@ -152,7 +152,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientId: patient.id,
+          admissionId: patient.id,
           bpSystolic: values.bpSystolic ?? null,
           bpDiastolic: values.bpDiastolic ?? null,
           pulse: values.pulse ?? null,
@@ -190,7 +190,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientId: patient.id,
+          admissionId: patient.id,
           noteId: note.id,
           bpSystolic: note.bp_systolic,
           bpDiastolic: note.bp_diastolic,
@@ -222,7 +222,7 @@ function NurseClinicalNotesInner({ patient, notes }: NurseClinicalNotesProps) {
     setLoadingMore(true);
     try {
       const params = new URLSearchParams({
-        patientId: patient.id,
+        admissionId: patient.id,
         limit: "10",
         cursor: effectiveCursor,
       });

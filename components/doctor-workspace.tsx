@@ -12,6 +12,8 @@ import {
   Radio,
 } from "lucide-react";
 import { ActiveOrdersList } from "@/components/doctor/active-orders-list";
+import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
+import { DischargeReadyPanel } from "@/components/discharge-ready-panel";
 import { FloatingBedDock } from "@/components/doctor/floating-bed-dock";
 import {
   createDefaultOrderDraft,
@@ -20,6 +22,10 @@ import {
 } from "@/components/doctor/order-draft-form";
 import { InstructionBuilder } from "@/components/instruction-builder";
 import { Medallion, type MedallionTone } from "@/components/medallion";
+import {
+  PatientDocumentsPanel,
+  type PatientDocumentRow,
+} from "@/components/patient-documents-panel";
 import { QrBedsidePanel } from "@/components/qr-bedside-panel";
 import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -73,17 +79,23 @@ function setHandPreference(left: boolean) {
 
 export interface DoctorPatient {
   id: string;
+  patient_id: string;
   bed_number: string;
   full_name: string;
   age: number;
+  phone: string;
   language: string;
   allergies: string[];
+  admitting_diagnosis: string | null;
   uhid: string;
+  clinically_cleared_at: string | null;
+  discharge_ready_at: string | null;
+  withdraw_reason: string | null;
 }
 
 export interface DoctorOrder {
   id: string;
-  patient_id: string;
+  admission_id: string;
   drug_name: string;
   dose: string;
   route: string;
@@ -97,7 +109,7 @@ export interface DoctorOrder {
 }
 
 export interface DoctorStaleGuide {
-  patient_id: string;
+  admission_id: string;
   language: string;
 }
 
@@ -106,6 +118,7 @@ interface DoctorWorkspaceProps {
   orders: DoctorOrder[];
   staleGuides?: DoctorStaleGuide[];
   activeLinks?: Record<string, string>;
+  documentsByAdmission?: Record<string, PatientDocumentRow[]>;
   demoMode?: boolean;
 }
 
@@ -127,11 +140,20 @@ export function DoctorWorkspace({
   orders,
   staleGuides = [],
   activeLinks = {},
+  documentsByAdmission = {},
   demoMode = false,
 }: DoctorWorkspaceProps) {
   const router = useRouter();
   const realtimeStatus = useRealtimeStatus(
-    ["medication_orders", "dose_events", "bedside_instructions"],
+    [
+      "medication_orders",
+      "dose_events",
+      "bedside_instructions",
+      "admissions",
+      "ward_beds",
+      "patient_documents",
+      "patient_document_versions",
+    ],
     "doctor-ward-updates",
   );
 
@@ -183,7 +205,7 @@ export function DoctorWorkspace({
   }, [draftsByBed, selectedPatient]);
 
   const patientOrders = useMemo(
-    () => orders.filter((o) => o.patient_id === selectedPatient?.id),
+    () => orders.filter((o) => o.admission_id === selectedPatient?.id),
     [orders, selectedPatient],
   );
 
@@ -195,7 +217,7 @@ export function DoctorWorkspace({
   const selectedStaleLanguages = useMemo(() => {
     if (!selectedPatient) return [];
     const languages = staleGuides
-      .filter((guide) => guide.patient_id === selectedPatient.id)
+      .filter((guide) => guide.admission_id === selectedPatient.id)
       .map((guide) => guide.language);
     return Array.from(new Set(languages));
   }, [selectedPatient, staleGuides]);
@@ -220,7 +242,7 @@ export function DoctorWorkspace({
         shortName: getShortName(p.full_name),
         hasAllergy: (p.allergies?.length ?? 0) > 0,
         activeOrderCount: orders.filter(
-          (o) => o.patient_id === p.id && (o.status === "prescribed" || o.status === "dispensed"),
+          (o) => o.admission_id === p.id && (o.status === "prescribed" || o.status === "dispensed"),
         ).length,
       })),
     [orders, patients],
@@ -285,7 +307,7 @@ export function DoctorWorkspace({
   }
 
   async function submitOrder() {
-    if (!selectedPatient || submitting) return;
+    if (!selectedPatient || submitting || orderLockedReason) return;
     setFormError(null);
     setFormSuccess(null);
 
@@ -328,7 +350,7 @@ export function DoctorWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientId: selectedPatient.id,
+          admissionId: selectedPatient.id,
           drugName: currentDraft.drugName.trim(),
           dose: currentDraft.dose.trim(),
           route: currentDraft.route,
@@ -474,6 +496,12 @@ export function DoctorWorkspace({
   const bedTone = getBedTone(hasAllergy, activeOrders);
   const draftNotice = draftNoticeByBed[selectedPatient.id] ?? null;
   const dockLocked = visibleWarnings.length > 0 && !currentDraft.acknowledged;
+  const orderLockedReason = !selectedPatient.clinically_cleared_at
+    ? "Clinical clearance is required before adding medication orders."
+    : selectedPatient.discharge_ready_at
+      ? "This stay is discharge-ready. Order actions are locked until the doctor withdraws readiness."
+      : null;
+  const guideLockedReason = orderLockedReason;
 
   return (
     <div className="space-y-5 pb-[var(--dock-clearance)]">
@@ -498,7 +526,7 @@ export function DoctorWorkspace({
                 : "Connecting sync..."}
           </Badge>
           <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground tabular-nums">
-            {patients.length} admitted beds
+            {patients.length} admitted stays
           </span>
         </div>
 
@@ -598,12 +626,13 @@ export function DoctorWorkspace({
         <div className="mb-4">
           <VoiceOrderDictation
             key={selectedPatient.id}
-            patientId={selectedPatient.id}
+            admissionId={selectedPatient.id}
             bedNumber={selectedPatient.bed_number}
             patientName={selectedPatient.full_name}
             open={voiceSheetOpen}
             onOpenChange={setVoiceSheetOpen}
             onDraftReady={applyVoiceDraft}
+            disabled={Boolean(orderLockedReason)}
           />
         </div>
 
@@ -640,10 +669,23 @@ export function DoctorWorkspace({
           formError={formError}
           formSuccess={formSuccess}
           submitting={submitting}
+          lockedReason={orderLockedReason}
           onChange={updateDraft}
           onSubmit={() => void submitOrder()}
         />
       </section>
+
+      {/* Clinical clearance + allergy conflict parity */}
+      <ClinicalClearancePanel
+        key={`clearance-${selectedPatient.id}`}
+        admissionId={selectedPatient.id}
+        bedNumber={selectedPatient.bed_number}
+        patientName={selectedPatient.full_name}
+        allergies={selectedPatient.allergies}
+        admittingDiagnosis={selectedPatient.admitting_diagnosis}
+        clinicallyClearedAt={selectedPatient.clinically_cleared_at}
+        activeDrugNames={activeOrders.map((order) => order.drug_name)}
+      />
 
       {/* 2. Active Orders List */}
       <ActiveOrdersList
@@ -656,33 +698,58 @@ export function DoctorWorkspace({
         onConfirmStop={(id, label) => void handleStopOrder(id, label)}
       />
 
+      {/* Doctor discharge readiness */}
+      <DischargeReadyPanel
+        key={`ready-${selectedPatient.id}`}
+        admissionId={selectedPatient.id}
+        bedNumber={selectedPatient.bed_number}
+        clinicallyClearedAt={selectedPatient.clinically_cleared_at}
+        dischargeReadyAt={selectedPatient.discharge_ready_at}
+        activeOrderCount={activeOrders.length}
+        withdrawReason={selectedPatient.withdraw_reason}
+      />
+
       {/* 3. Family Safety Gate */}
       <InstructionBuilder
         key={`builder-${selectedPatient.id}`}
-        patientId={selectedPatient.id}
+        admissionId={selectedPatient.id}
         bedNumber={selectedPatient.bed_number}
         preferredLanguage={selectedPatient.language}
         activeOrderCount={activeOrders.length}
         demoMode={demoMode}
+        lockedReason={guideLockedReason}
       />
 
       {/* 4. Bedside QR Panel (scroll-clearance bottom target) */}
       <div id="bottom-qr-card">
         <QrBedsidePanel
           key={`qr-${selectedPatient.id}`}
-          patientId={selectedPatient.id}
+          admissionId={selectedPatient.id}
           bedNumber={selectedPatient.bed_number}
           initialExpiresAt={activeLinks[selectedPatient.id] ?? null}
+          lockedReason={guideLockedReason}
         />
       </div>
+
+      <PatientDocumentsPanel
+        key={`docs-${selectedPatient.id}`}
+        documents={documentsByAdmission[selectedPatient.id] ?? []}
+        bedNumber={selectedPatient.bed_number}
+      />
 
       {/* Floating Bottom Bed Dock */}
       <FloatingBedDock
         beds={dockBeds}
         activeBedId={selectedPatient.id}
         leftHand={leftHand}
-        primaryLabel={dockLocked ? "Acknowledge warning" : `Save bed ${selectedPatient.bed_number}`}
-        primaryDisabled={dockLocked}
+        primaryLabel={
+          orderLockedReason
+            ? "Order entry locked"
+            : dockLocked
+              ? "Acknowledge warning"
+              : `Save bed ${selectedPatient.bed_number}`
+        }
+        primaryDisabled={dockLocked || Boolean(orderLockedReason)}
         submitting={submitting}
         onSelectBed={selectPatient}
         onPrevBed={() =>

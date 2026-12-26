@@ -1,19 +1,21 @@
 export const APP_NAME = "Sanjeevani";
 export const PROTOTYPE_NOTICE = "Prototype, not for clinical use";
 
-export const USER_ROLES = ["doctor", "nurse", "dispensary"] as const;
+export const USER_ROLES = ["doctor", "nurse", "dispensary", "receptionist"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const ROLE_HOME: Record<UserRole, string> = {
   doctor: "/doctor",
   nurse: "/nurse",
   dispensary: "/dispensary",
+  receptionist: "/reception",
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   doctor: "Doctor",
   nurse: "Nurse",
   dispensary: "Dispensary",
+  receptionist: "Receptionist",
 };
 
 export const SUPPORTED_LANGUAGES = [
@@ -55,5 +57,6 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
 };
 
 export const BEDSIDE_BUCKET = "bedside-audio";
+export const PATIENT_DOCUMENTS_BUCKET = "patient-documents";
 export const DAY1_SMOKE_AUDIO_PATH = "smoke/day1-hi.wav";
 export const SIGNED_URL_TTL_SECONDS = 600; // 10 minutes
