@@ -23,9 +23,9 @@ export default async function FamilyBedsidePage({
       <div className="flex min-h-dvh flex-col bg-canvas">
         <PrototypeBanner />
         <main className="mx-auto flex w-full max-w-md flex-1 items-center p-4">
-          <Card className="w-full border-border">
+          <Card className="w-full">
             <CardHeader>
-              <CardTitle>{APP_NAME} Bedside Guide</CardTitle>
+              <CardTitle>{APP_NAME} bedside guide</CardTitle>
               <CardDescription>
                 {isInvalid
                   ? "This bedside link is not valid."
