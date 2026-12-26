@@ -9,6 +9,16 @@ const optionalInt = (label: string, min: number, max: number) =>
     .nullable()
     .optional();
 
+export const clinicalNoteFeedbackSchema = z.object({
+  completeness: z.enum(["complete", "needs_detail"]),
+  summary: z.string(),
+  missingElements: z.array(z.string()),
+  clinicalFlags: z.array(z.string()),
+  suggestedNote: z.string().nullable(),
+});
+
+export type ClinicalNoteFeedback = z.infer<typeof clinicalNoteFeedbackSchema>;
+
 export const createClinicalNoteSchema = z
   .object({
     patientId: z.uuid("Invalid patient ID."),
@@ -28,6 +38,7 @@ export const createClinicalNoteSchema = z
       .max(2000, "Handoff note is too long.")
       .nullable()
       .optional(),
+    aiFeedback: clinicalNoteFeedbackSchema.nullable().optional(),
   })
   .superRefine((data, ctx) => {
     const hasBpSystolic = data.bpSystolic !== null && data.bpSystolic !== undefined;
@@ -69,6 +80,41 @@ export const createClinicalNoteSchema = z
   });
 
 export type CreateClinicalNoteInput = z.infer<typeof createClinicalNoteSchema>;
+
+export const clinicalNoteFeedbackRequestSchema = z.object({
+  patientId: z.uuid("Invalid patient ID."),
+  noteId: z.uuid("Invalid note ID.").optional(),
+  bpSystolic: optionalInt("Systolic BP", 40, 300),
+  bpDiastolic: optionalInt("Diastolic BP", 20, 200),
+  pulse: optionalInt("Pulse", 20, 250),
+  tempC: z
+    .number({ message: "Temperature must be a number." })
+    .min(30, "Temperature must be between 30 and 45 °C.")
+    .max(45, "Temperature must be between 30 and 45 °C.")
+    .nullable()
+    .optional(),
+  spo2: optionalInt("SpO2", 50, 100),
+  noteText: z
+    .string()
+    .trim()
+    .max(2000, "Handoff note is too long.")
+    .nullable()
+    .optional(),
+});
+
+export type ClinicalNoteFeedbackRequest = z.infer<
+  typeof clinicalNoteFeedbackRequestSchema
+>;
+
+export const clinicalNoteHistoryQuerySchema = z.object({
+  patientId: z.uuid("Invalid patient ID."),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().datetime({ offset: true }).optional(),
+  onlyWithNotes: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
+});
 
 export function canRecordClinicalNote(role: string | null | undefined): boolean {
   return role === "nurse" || role === "doctor";
