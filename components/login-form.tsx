@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,6 @@ const PHASE_COPY: Record<
 };
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,7 +92,7 @@ export function LoginForm() {
 
       navigating = true;
       setPhase("redirecting");
-      router.replace(resolvePostLoginRedirect(isUserRole(role) ? role : null));
+      window.location.assign(resolvePostLoginRedirect(isUserRole(role) ? role : null));
     } catch {
       setError("Unable to sign in right now. Check your connection and try again.");
     } finally {
