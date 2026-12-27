@@ -200,14 +200,36 @@ export function AdminOverviewPanel() {
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-lg text-ink">Sarvam AI telemetry</CardTitle>
-                <CardDescription>
+                <CardDescription className="tabular-nums">
                   {data.sarvam_ai.tracked
-                    ? "Live call volume and latency tracked."
-                    : data.sarvam_ai.reason ?? "Scheduled for Slice 4 (Post-Hackathon)."}
+                    ? `${data.sarvam_ai.total_calls ?? 0} calls · ${data.sarvam_ai.error_rate_pct ?? 0}% error rate · Avg ${data.sarvam_ai.avg_latency_ms ?? 0} ms · ${data.sarvam_ai.cache_hits ?? 0} cache hits`
+                    : data.sarvam_ai.reason ?? "Telemetry disabled."}
                 </CardDescription>
               </div>
-              <Badge variant="neutral">Post-Hackathon · Slice 4</Badge>
+              <Badge variant={data.sarvam_ai.tracked ? "given" : "neutral"}>
+                {data.sarvam_ai.tracked ? "Live" : "Disabled"}
+              </Badge>
             </CardHeader>
+            {data.sarvam_ai.tracked && (data.sarvam_ai.by_model?.length ?? 0) > 0 ? (
+              <CardContent className="space-y-3">
+                {(() => {
+                  const models = data.sarvam_ai.by_model ?? [];
+                  const maxCalls = Math.max(1, ...models.map((m) => m.calls));
+                  return models.map((m) => (
+                    <BarRow
+                      key={m.model}
+                      label={`${m.model} (${m.avg_latency_ms} ms avg · ${m.errors} err · ${m.cache_hits} cached)`}
+                      value={m.calls}
+                      max={maxCalls}
+                    />
+                  ));
+                })()}
+              </CardContent>
+            ) : data.sarvam_ai.tracked ? (
+              <CardContent>
+                <p className="text-sm text-muted-foreground">No Sarvam AI calls recorded in this window yet.</p>
+              </CardContent>
+            ) : null}
           </Card>
         </>
       )}

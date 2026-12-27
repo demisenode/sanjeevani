@@ -153,6 +153,19 @@ export interface AdminAnalyticsPayload {
   sarvam_ai: {
     tracked: boolean;
     reason?: string;
+    total_calls?: number;
+    error_count?: number;
+    fallback_count?: number;
+    cache_hits?: number;
+    error_rate_pct?: number;
+    avg_latency_ms?: number;
+    by_model?: Array<{
+      model: string;
+      calls: number;
+      errors: number;
+      cache_hits: number;
+      avg_latency_ms: number;
+    }>;
   };
 }
 

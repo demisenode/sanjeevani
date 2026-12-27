@@ -45,6 +45,7 @@ import {
   TTS_MODEL,
   concatWavBuffers,
 } from "@/lib/sarvam/tts";
+import { withAiTelemetry } from "@/lib/sarvam/telemetry";
 
 function getClient(): SarvamAIClient {
   const { SARVAM_API_KEY } = getServerEnv();
@@ -149,14 +150,16 @@ export async function transcribeAudio(
     cleanType && cleanType !== rawType
       ? new File([input.file], input.file.name, { type: cleanType })
       : input.file;
-  const response = await withSarvamRetry(() =>
-    sarvam.speechToText.transcribe({
-      file,
-      model: "saaras:v4",
-      mode: input.mode,
-      ...(input.languageCode ? { language_code: input.languageCode } : {}),
-      keyterms: input.keyterms,
-    }),
+  const response = await withAiTelemetry("saaras:v4", "transcribe", () =>
+    withSarvamRetry(() =>
+      sarvam.speechToText.transcribe({
+        file,
+        model: "saaras:v4",
+        mode: input.mode,
+        ...(input.languageCode ? { language_code: input.languageCode } : {}),
+        keyterms: input.keyterms,
+      }),
+    ),
   );
 
   return {
@@ -175,21 +178,23 @@ export async function extractOrderDraft(
       ? `\nExisting active drugs for this patient (use for spelling only, do not add unless spoken): ${patientDrugs.join(", ")}`
       : "";
 
-  const response = await withSarvamRetry(() =>
-    sarvam.chat.completionsV2({
-      model: "sarvam-105b",
-      messages: [
-        { role: "system", content: ORDER_EXTRACT_SYSTEM_PROMPT },
-        { role: "user", content: `Transcript: "${transcript}"${drugHint}` },
-      ],
-      reasoning_effort: null as unknown as undefined,
-      temperature: 0.1,
-      max_tokens: 512,
-      response_format: {
-        type: "json_schema",
-        json_schema: ORDER_EXTRACT_JSON_SCHEMA,
-      },
-    }),
+  const response = await withAiTelemetry("sarvam-105b", "order_extract", () =>
+    withSarvamRetry(() =>
+      sarvam.chat.completionsV2({
+        model: "sarvam-105b",
+        messages: [
+          { role: "system", content: ORDER_EXTRACT_SYSTEM_PROMPT },
+          { role: "user", content: `Transcript: "${transcript}"${drugHint}` },
+        ],
+        reasoning_effort: null as unknown as undefined,
+        temperature: 0.1,
+        max_tokens: 512,
+        response_format: {
+          type: "json_schema",
+          json_schema: ORDER_EXTRACT_JSON_SCHEMA,
+        },
+      }),
+    ),
   );
 
   const content = response.choices?.[0]?.message?.content;
@@ -225,16 +230,19 @@ export async function translateTextChunked(input: {
   const mode = input.mode ?? "formal";
   const outputs: string[] = [];
 
+  const feature = model === "sarvam-translate:v1" ? "back_translate" : "translate";
   for (const chunk of chunks) {
-    const response = await withSarvamRetry(() =>
-      sarvam.text.translate({
-        model,
-        input: chunk,
-        source_language_code: input.sourceLanguage,
-        target_language_code: input.targetLanguage,
-        ...(model === "mayura:v1" ? { mode } : {}),
-        numerals_format: "international",
-      }),
+    const response = await withAiTelemetry(model, feature, () =>
+      withSarvamRetry(() =>
+        sarvam.text.translate({
+          model,
+          input: chunk,
+          source_language_code: input.sourceLanguage,
+          target_language_code: input.targetLanguage,
+          ...(model === "mayura:v1" ? { mode } : {}),
+          numerals_format: "international",
+        }),
+      ),
     );
     outputs.push((response.translated_text ?? "").trim());
   }
@@ -259,15 +267,17 @@ export async function synthesizeSpeechWav(input: {
   const buffers: Buffer[] = [];
 
   for (const chunk of chunks) {
-    const response = await withSarvamRetry(() =>
-      sarvam.textToSpeech.convert({
-        model: TTS_MODEL,
-        text: chunk,
-        language_code: input.languageCode,
-        speaker: TTS_DEFAULT_VOICE,
-        pace,
-        output_audio_codec: "wav",
-      }),
+    const response = await withAiTelemetry(TTS_MODEL, "tts", () =>
+      withSarvamRetry(() =>
+        sarvam.textToSpeech.convert({
+          model: TTS_MODEL,
+          text: chunk,
+          language_code: input.languageCode,
+          speaker: TTS_DEFAULT_VOICE,
+          pace,
+          output_audio_codec: "wav",
+        }),
+      ),
     );
 
     const audioBase64 = response.audios?.[0];
@@ -291,19 +301,21 @@ export async function chatCompletionJson<T>(input: {
   maxTokens?: number;
 }): Promise<T> {
   const sarvam = getClient();
-  const response = await withSarvamRetry(() =>
-    sarvam.chat.completionsV2({
-      model: "sarvam-105b-conversations",
-      messages: [
-        { role: "system", content: input.systemPrompt },
-        { role: "user", content: input.userPrompt },
-      ],
-      max_tokens: input.maxTokens ?? 512,
-      response_format: {
-        type: "json_schema",
-        json_schema: input.jsonSchema,
-      },
-    }),
+  const response = await withAiTelemetry("sarvam-105b-conversations", "note_feedback", () =>
+    withSarvamRetry(() =>
+      sarvam.chat.completionsV2({
+        model: "sarvam-105b-conversations",
+        messages: [
+          { role: "system", content: input.systemPrompt },
+          { role: "user", content: input.userPrompt },
+        ],
+        max_tokens: input.maxTokens ?? 512,
+        response_format: {
+          type: "json_schema",
+          json_schema: input.jsonSchema,
+        },
+      }),
+    ),
   );
 
   const content = response.choices?.[0]?.message?.content;
@@ -321,22 +333,24 @@ export async function runTriageDecision(
   const sarvam = getClient();
   const numbered = approvedLines.map((line, idx) => `${idx}: ${line}`).join("\n");
 
-  const response = await withSarvamRetry(() =>
-    sarvam.chat.completionsV2({
-      model: "sarvam-105b-conversations",
-      messages: [
-        { role: "system", content: TRIAGE_SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: `Approved script:\n${numbered}\n\nFamily question (English): "${questionEn}"`,
+  const response = await withAiTelemetry("sarvam-105b-conversations", "family_triage", () =>
+    withSarvamRetry(() =>
+      sarvam.chat.completionsV2({
+        model: "sarvam-105b-conversations",
+        messages: [
+          { role: "system", content: TRIAGE_SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: `Approved script:\n${numbered}\n\nFamily question (English): "${questionEn}"`,
+          },
+        ],
+        max_tokens: 256,
+        response_format: {
+          type: "json_schema",
+          json_schema: TRIAGE_JSON_SCHEMA,
         },
-      ],
-      max_tokens: 256,
-      response_format: {
-        type: "json_schema",
-        json_schema: TRIAGE_JSON_SCHEMA,
-      },
-    }),
+      }),
+    ),
   );
 
   const content = response.choices?.[0]?.message?.content;
@@ -355,32 +369,34 @@ export async function triageReceptionQuery(
   note: string,
 ): Promise<QueryTriageSuggestion | null> {
   const sarvam = getClient();
-  const response = await withSarvamRetry(() =>
-    sarvam.decisions.create({
-      model: "sarvam-prism",
-      state: note,
-      questions: {
-        category: {
-          type: "choice",
-          instructions: "Which hospital reception desk ticket category best matches this note?",
-          criteria: QUERY_TRIAGE_CRITERIA,
-        },
-        refer_clinical: {
-          type: "noul",
-          instructions:
-            "Should this reception note be referred to a doctor or nurse because it involves symptoms, medication, pain, test interpretation, or clinical care?",
-          criteria: {
-            true: "Mentions medical symptoms, medication/dose questions, clinical urgency, or care decisions needing staff review.",
-            false: "Purely administrative, billing, timing, ID/consent document, or logistics question.",
+  const response = await withAiTelemetry("sarvam-prism", "query_triage", () =>
+    withSarvamRetry(() =>
+      sarvam.decisions.create({
+        model: "sarvam-prism",
+        state: note,
+        questions: {
+          category: {
+            type: "choice",
+            instructions: "Which hospital reception desk ticket category best matches this note?",
+            criteria: QUERY_TRIAGE_CRITERIA,
+          },
+          refer_clinical: {
+            type: "noul",
+            instructions:
+              "Should this reception note be referred to a doctor or nurse because it involves symptoms, medication, pain, test interpretation, or clinical care?",
+            criteria: {
+              true: "Mentions medical symptoms, medication/dose questions, clinical urgency, or care decisions needing staff review.",
+              false: "Purely administrative, billing, timing, ID/consent document, or logistics question.",
+            },
+          },
+          urgency: {
+            type: "score",
+            instructions: "How urgent is follow-up by reception staff for this ticket?",
+            criteria: [...QUERY_URGENCY_LEVELS],
           },
         },
-        urgency: {
-          type: "score",
-          instructions: "How urgent is follow-up by reception staff for this ticket?",
-          criteria: [...QUERY_URGENCY_LEVELS],
-        },
-      },
-    }),
+      }),
+    ),
   );
 
   return parseQueryTriageResponse(response);
@@ -447,17 +463,19 @@ export function verifyDocAiJobToken(
 export async function startReceptionDocClassify(file: File): Promise<string> {
   const sarvam = getClient();
   const idempotencyKey = randomUUID();
-  const response = await withSarvamRetry(() =>
-    sarvam.docAi.classify({
-      "Idempotency-Key": idempotencyKey,
-      file: [file],
-      request: {
-        config: {
-          categories: DOC_CLASSIFY_CATEGORIES,
-          unmatched_behavior: "other",
+  const response = await withAiTelemetry("docAi", "doc_classify", () =>
+    withSarvamRetry(() =>
+      sarvam.docAi.classify({
+        "Idempotency-Key": idempotencyKey,
+        file: [file],
+        request: {
+          config: {
+            categories: DOC_CLASSIFY_CATEGORIES,
+            unmatched_behavior: "other",
+          },
         },
-      },
-    }),
+      }),
+    ),
   );
   if (!response.job_id) {
     throw new Error("Sarvam DocAI classify did not return a job ID.");
@@ -468,15 +486,17 @@ export async function startReceptionDocClassify(file: File): Promise<string> {
 export async function startReceptionDocExtract(file: File): Promise<string> {
   const sarvam = getClient();
   const idempotencyKey = randomUUID();
-  const response = await withSarvamRetry(() =>
-    sarvam.docAi.extract({
-      "Idempotency-Key": idempotencyKey,
-      file: [file],
-      schema: DOC_EXTRACT_SCHEMA,
-      output_format: "json",
-      mode: "basic",
-      auto_orient: true,
-    }),
+  const response = await withAiTelemetry("docAi", "doc_extract", () =>
+    withSarvamRetry(() =>
+      sarvam.docAi.extract({
+        "Idempotency-Key": idempotencyKey,
+        file: [file],
+        schema: DOC_EXTRACT_SCHEMA,
+        output_format: "json",
+        mode: "basic",
+        auto_orient: true,
+      }),
+    ),
   );
   if (!response.job_id) {
     throw new Error("Sarvam DocAI extract did not return a job ID.");
@@ -576,16 +596,18 @@ export async function dictateReceptionAudio(input: {
       : input.file;
 
   const lang = toDictateLanguageCode(input.languageCode);
-  const response = await withSarvamRetry(() =>
-    sarvam.dictate.transcribe({
-      file,
-      language_code: lang as "auto",
-      mode: "codemix",
-      style: { preset: "clean" },
-      ...(input.target === "admission"
-        ? { output_rules: ADMISSION_DICTATE_OUTPUT_RULES }
-        : {}),
-    }),
+  const response = await withAiTelemetry("dictate", "reception_dictate", () =>
+    withSarvamRetry(() =>
+      sarvam.dictate.transcribe({
+        file,
+        language_code: lang as "auto",
+        mode: "codemix",
+        style: { preset: "clean" },
+        ...(input.target === "admission"
+          ? { output_rules: ADMISSION_DICTATE_OUTPUT_RULES }
+          : {}),
+      }),
+    ),
   );
 
   return {
