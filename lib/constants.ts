@@ -1,7 +1,7 @@
 export const APP_NAME = "Sanjeevani";
 export const PROTOTYPE_NOTICE = "Prototype, not for clinical use";
 
-export const USER_ROLES = ["doctor", "nurse", "dispensary", "receptionist"] as const;
+export const USER_ROLES = ["doctor", "nurse", "dispensary", "receptionist", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const ROLE_HOME: Record<UserRole, string> = {
@@ -9,6 +9,7 @@ export const ROLE_HOME: Record<UserRole, string> = {
   nurse: "/nurse",
   dispensary: "/dispensary",
   receptionist: "/reception",
+  admin: "/admin",
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -16,6 +17,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   nurse: "Nurse",
   dispensary: "Dispensary",
   receptionist: "Receptionist",
+  admin: "Admin",
 };
 
 export const SUPPORTED_LANGUAGES = [

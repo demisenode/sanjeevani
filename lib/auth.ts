@@ -13,6 +13,7 @@ export function requiredRoleForPath(pathname: string): UserRole | null {
   if (pathname === "/nurse" || pathname.startsWith("/nurse/")) return "nurse";
   if (pathname === "/dispensary" || pathname.startsWith("/dispensary/")) return "dispensary";
   if (pathname === "/reception" || pathname.startsWith("/reception/")) return "receptionist";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin";
   return null;
 }
 

@@ -7,6 +7,7 @@ import {
   type SupportedLanguage,
 } from "@/lib/constants";
 import { synthesizeSpeechWav } from "@/lib/sarvam/client";
+import { recordAiUsageEvent } from "@/lib/sarvam/telemetry";
 import {
   TTS_DEFAULT_PACE,
   TTS_DEFAULT_VOICE,
@@ -55,6 +56,13 @@ export async function getOrCreateTtsSignedUrl(
     SIGNED_URL_TTL_SECONDS,
   );
   if (!existingError && existing?.signedUrl) {
+    void recordAiUsageEvent({
+      model: TTS_MODEL,
+      feature: "tts",
+      status: "ok",
+      latencyMs: 0,
+      cached: true,
+    });
     return { storagePath, signedUrl: existing.signedUrl, cached: true };
   }
 
