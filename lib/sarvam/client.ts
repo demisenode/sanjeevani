@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { SarvamAIClient } from "sarvamai";
 import type { SupportedLanguage } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
@@ -9,6 +10,20 @@ import {
   triageDecisionSchema,
   type TriageDecision,
 } from "@/lib/bedside";
+import {
+  DOC_CLASSIFY_CATEGORIES,
+  DOC_EXTRACT_SCHEMA,
+  QUERY_TRIAGE_CRITERIA,
+  QUERY_URGENCY_LEVELS,
+  isDocAiTerminalStatus,
+  parseDocClassifyResult,
+  parseDocExtractResult,
+  parseQueryTriageResponse,
+  type DocAiJobKind,
+  type DocClassifySuggestion,
+  type DocExtractedField,
+  type QueryTriageSuggestion,
+} from "@/lib/reception-ai";
 import { chunkTextForMayura } from "@/lib/safety-gate";
 import {
   baseMimeType,
@@ -28,7 +43,12 @@ import {
 
 function getClient(): SarvamAIClient {
   const { SARVAM_API_KEY } = getServerEnv();
-  return new SarvamAIClient({ apiSubscriptionKey: SARVAM_API_KEY });
+  // Disable SDK internal retries so withSarvamRetry owns the single retry loop.
+  return new SarvamAIClient({
+    apiSubscriptionKey: SARVAM_API_KEY,
+    maxRetries: 0,
+    timeoutInSeconds: 25,
+  });
 }
 
 function getStatusCode(err: unknown): number | null {
@@ -324,4 +344,207 @@ export async function runTriageDecision(
   } catch {
     return null;
   }
+}
+
+export async function triageReceptionQuery(
+  note: string,
+): Promise<QueryTriageSuggestion | null> {
+  const sarvam = getClient();
+  const response = await withSarvamRetry(() =>
+    sarvam.decisions.create({
+      model: "sarvam-prism",
+      state: note,
+      questions: {
+        category: {
+          type: "choice",
+          instructions: "Which hospital reception desk ticket category best matches this note?",
+          criteria: QUERY_TRIAGE_CRITERIA,
+        },
+        refer_clinical: {
+          type: "noul",
+          instructions:
+            "Should this reception note be referred to a doctor or nurse because it involves symptoms, medication, pain, test interpretation, or clinical care?",
+          criteria: {
+            true: "Mentions medical symptoms, medication/dose questions, clinical urgency, or care decisions needing staff review.",
+            false: "Purely administrative, billing, timing, ID/consent document, or logistics question.",
+          },
+        },
+        urgency: {
+          type: "score",
+          instructions: "How urgent is follow-up by reception staff for this ticket?",
+          criteria: [...QUERY_URGENCY_LEVELS],
+        },
+      },
+    }),
+  );
+
+  return parseQueryTriageResponse(response);
+}
+
+const DOC_AI_TOKEN_TTL_MS = 10 * 60 * 1000;
+
+export interface DocAiJobTokenPayload {
+  jobId: string;
+  kind: DocAiJobKind;
+  versionId: string;
+  userId: string;
+  exp: number;
+}
+
+function hmacSign(data: string): Buffer {
+  const { SUPABASE_SECRET_KEY } = getServerEnv();
+  return createHmac("sha256", SUPABASE_SECRET_KEY).update(data).digest();
+}
+
+export function signDocAiJobToken(
+  input: Omit<DocAiJobTokenPayload, "exp">,
+): string {
+  const payload: DocAiJobTokenPayload = {
+    ...input,
+    exp: Date.now() + DOC_AI_TOKEN_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = hmacSign(encoded).toString("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyDocAiJobToken(
+  token: string,
+  expected: { jobId: string; kind: DocAiJobKind; userId: string },
+): boolean {
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return false;
+
+  const expectedSig = hmacSign(encoded);
+  const actualSig = Buffer.from(sig, "base64url");
+  if (expectedSig.length !== actualSig.length) return false;
+  if (!timingSafeEqual(expectedSig, actualSig)) return false;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+  } catch {
+    return false;
+  }
+  if (!parsed || typeof parsed !== "object") return false;
+  const rec = parsed as Partial<DocAiJobTokenPayload>;
+  return (
+    rec.jobId === expected.jobId &&
+    rec.kind === expected.kind &&
+    rec.userId === expected.userId &&
+    typeof rec.exp === "number" &&
+    rec.exp > Date.now()
+  );
+}
+
+export async function startReceptionDocClassify(file: File): Promise<string> {
+  const sarvam = getClient();
+  const idempotencyKey = randomUUID();
+  const response = await withSarvamRetry(() =>
+    sarvam.docAi.classify({
+      "Idempotency-Key": idempotencyKey,
+      file: [file],
+      request: {
+        config: {
+          categories: DOC_CLASSIFY_CATEGORIES,
+          unmatched_behavior: "other",
+        },
+      },
+    }),
+  );
+  if (!response.job_id) {
+    throw new Error("Sarvam DocAI classify did not return a job ID.");
+  }
+  return response.job_id;
+}
+
+export async function startReceptionDocExtract(file: File): Promise<string> {
+  const sarvam = getClient();
+  const idempotencyKey = randomUUID();
+  const response = await withSarvamRetry(() =>
+    sarvam.docAi.extract({
+      "Idempotency-Key": idempotencyKey,
+      file: [file],
+      schema: DOC_EXTRACT_SCHEMA,
+      output_format: "json",
+      mode: "basic",
+      auto_orient: true,
+    }),
+  );
+  if (!response.job_id) {
+    throw new Error("Sarvam DocAI extract did not return a job ID.");
+  }
+  return response.job_id;
+}
+
+export interface DocAiPollResult {
+  status: string;
+  terminal: boolean;
+  classification: DocClassifySuggestion | null;
+  extractedFields: DocExtractedField[];
+  errorMessage: string | null;
+}
+
+export async function pollReceptionDocAiJob(
+  jobId: string,
+  kind: DocAiJobKind,
+): Promise<DocAiPollResult> {
+  const sarvam = getClient();
+  const statusRes = await withSarvamRetry(() => sarvam.docAi.getStatus(jobId));
+  const status = statusRes.status ?? "pending";
+  const terminal = isDocAiTerminalStatus(status);
+
+  if (!terminal) {
+    return {
+      status,
+      terminal: false,
+      classification: null,
+      extractedFields: [],
+      errorMessage: null,
+    };
+  }
+
+  const allDocsFailed =
+    status === "partially_completed" &&
+    Array.isArray(statusRes.documents) &&
+    statusRes.documents.length > 0 &&
+    statusRes.documents.every((d) => d.status === "failed" || d.status === "rejected");
+
+  if (status === "failed" || status === "rejected" || allDocsFailed) {
+    const upstreamError =
+      statusRes.error?.message ??
+      statusRes.documents?.find((d) => d.error?.message)?.error?.message ??
+      null;
+    if (upstreamError) {
+      console.error("[sarvam/docAi] job failed:", { kind, status, upstreamError: upstreamError.slice(0, 200) });
+    }
+    return {
+      status,
+      terminal: true,
+      classification: null,
+      extractedFields: [],
+      errorMessage: "Sarvam DocAI could not process this file.",
+    };
+  }
+
+  const results = await withSarvamRetry(() => sarvam.docAi.getResults(jobId));
+  if (kind === "classify") {
+    return {
+      status,
+      terminal: true,
+      classification: parseDocClassifyResult(results),
+      extractedFields: [],
+      errorMessage: null,
+    };
+  }
+
+  return {
+    status,
+    terminal: true,
+    classification: null,
+    extractedFields: parseDocExtractResult(results),
+    errorMessage: null,
+  };
 }

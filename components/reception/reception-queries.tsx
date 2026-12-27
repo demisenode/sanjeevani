@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, MessageSquarePlus, Pencil, Send, Stethoscope, X } from "lucide-react";
+import { CheckCircle2, Loader2, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,10 @@ import {
   type QueryCategory,
   type QueryStatus,
 } from "@/lib/reception";
+import {
+  triageQueryRequestSchema,
+  type QueryTriageSuggestion,
+} from "@/lib/reception-ai";
 
 export interface ReceptionQueryRow {
   id: string;
@@ -85,6 +89,10 @@ export function ReceptionQueries({
   const [callerPhone, setCallerPhone] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [creating, setCreating] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [triageSuggestion, setTriageSuggestion] = useState<QueryTriageSuggestion | null>(null);
+  const [triageError, setTriageError] = useState<string | null>(null);
+  const triageReqIdRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | QueryStatus>("all");
   const [search, setSearch] = useState("");
@@ -117,8 +125,49 @@ export function ReceptionQueries({
     });
   }, [queries, statusFilter, search]);
 
+  async function runTriageSuggestion() {
+    setTriageError(null);
+    setTriageSuggestion(null);
+    const parsed = triageQueryRequestSchema.safeParse({ note });
+    if (!parsed.success) {
+      setTriageError(parsed.error.issues[0]?.message ?? "Enter a query note first.");
+      return;
+    }
+    const reqId = triageReqIdRef.current + 1;
+    triageReqIdRef.current = reqId;
+    setTriaging(true);
+    try {
+      const response = await fetch("/api/reception/queries/triage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        suggestion?: QueryTriageSuggestion;
+        error?: string;
+      };
+      if (triageReqIdRef.current !== reqId) return;
+      if (!response.ok || !payload.ok || !payload.suggestion) {
+        const msg = payload.error ?? "Sarvam Prism is unavailable. Select a category manually.";
+        setTriageError(msg);
+        return;
+      }
+      setTriageSuggestion(payload.suggestion);
+    } catch {
+      if (triageReqIdRef.current !== reqId) return;
+      setTriageError("Network error while contacting Sarvam Prism. Select a category manually.");
+    } finally {
+      if (triageReqIdRef.current === reqId) {
+        setTriaging(false);
+      }
+    }
+  }
+
   async function createQuery() {
     setError(null);
+    triageReqIdRef.current += 1;
+    setTriaging(false);
     const parsed = createQuerySchema.safeParse({
       category,
       note,
@@ -153,6 +202,8 @@ export function ReceptionQueries({
       setCallerPhone("");
       setAdmissionId("");
       setAssigneeId("");
+      setTriageSuggestion(null);
+      setTriageError(null);
       router.refresh();
     } catch {
       setError("Network error while creating query.");
@@ -267,7 +318,8 @@ export function ReceptionQueries({
         </h1>
         <p className="mt-1 text-base text-muted-foreground">
           Standalone reception tickets shared across all receptionists. Clinical referrals never
-          enter the family question inbox. Notes are free text; no AI classification.
+          enter the family question inbox. Optional Sarvam Prism suggestions are draft-only;
+          staff confirm before saving.
         </p>
       </div>
 
@@ -328,7 +380,7 @@ export function ReceptionQueries({
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="query-caller">Caller name</Label>
                 <Input
@@ -354,11 +406,76 @@ export function ReceptionQueries({
                 id="query-note"
                 rows={3}
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  if (triageSuggestion || triageError) {
+                    setTriageSuggestion(null);
+                    setTriageError(null);
+                  }
+                  if (triaging) {
+                    triageReqIdRef.current += 1;
+                    setTriaging(false);
+                  }
+                }}
                 placeholder="What did the family or visitor ask at the desk?"
               />
             </div>
           </div>
+
+          {triageError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{triageError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {triageSuggestion ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-2 rounded-[14px] border border-brand/25 bg-primary-soft p-3.5 text-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
+                  <span className="font-semibold text-ink">Sarvam Prism suggestion (draft)</span>
+                  <Badge variant="neutral">
+                    Urgency: {triageSuggestion.urgencyLabel}
+                  </Badge>
+                  {triageSuggestion.shouldReferClinical ? (
+                    <Badge variant="overdue">
+                      Consider clinical referral ({Math.round(triageSuggestion.referProbability * 100)}%)
+                    </Badge>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCategory(triageSuggestion.category)}
+                  className="bg-surface"
+                >
+                  Apply category
+                </Button>
+              </div>
+              <p className="text-ink">
+                Suggested category:{" "}
+                <span className="font-semibold">
+                  {QUERY_CATEGORY_LABELS[triageSuggestion.category]}
+                </span>{" "}
+                <span className="text-muted-foreground tabular-nums">
+                  ({Math.round(triageSuggestion.categoryProbability * 100)}% probability ·{" "}
+                  {Math.round(triageSuggestion.categoryConfidence * 100)}% confidence)
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Clinical referral likelihood:{" "}
+                <span className="tabular-nums">
+                  {Math.round(triageSuggestion.referProbability * 100)}%
+                </span>
+                . Review carefully before creating or referring.
+              </p>
+            </div>
+          ) : null}
 
           {error ? (
             <Alert variant="destructive">
@@ -366,9 +483,29 @@ export function ReceptionQueries({
             </Alert>
           ) : null}
 
-          <Button type="button" disabled={creating} onClick={() => void createQuery()}>
-            {creating ? "Creating…" : "Create query"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={creating || triaging}
+              onClick={() => void createQuery()}
+            >
+              {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {creating ? "Creating…" : "Create query"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={triaging || creating}
+              onClick={() => void runTriageSuggestion()}
+            >
+              {triaging ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
+              )}
+              {triaging ? "Checking…" : "Suggest category (Prism)"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -567,7 +704,6 @@ export function ReceptionQueries({
                           variant="outline"
                           size="sm"
                           onClick={() => startEdit(row)}
-                          className="min-h-10"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
@@ -583,7 +719,6 @@ export function ReceptionQueries({
                                 setActionTarget({ id: row.id, kind: "resolve" });
                                 setActionNote("");
                               }}
-                              className="min-h-10"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Resolve
@@ -597,7 +732,6 @@ export function ReceptionQueries({
                                 setActionTarget({ id: row.id, kind: "refer" });
                                 setActionNote("");
                               }}
-                              className="min-h-10"
                             >
                               <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
                               Refer to clinical

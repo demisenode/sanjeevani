@@ -13,6 +13,8 @@ Sanjeevani uses the official `sarvamai` SDK (`^1.1.25`) **strictly server-side**
 | **Safety-Gate Back-Translation** | `sarvam-translate:v1` | `formal` back-translation to English, `numerals_format: "international"` | Back-translates patient-facing text into English for side-by-side doctor safety review; preserves numeric dose/time tokens faithfully |
 | **Text-to-Speech (Bedside Audio)** | `bulbul:v4-flash` | `pace: 0.85`, speaker `shubh_enhi_ads`, `output_audio_codec: "wav"`, chunked at 2,400 chars (2,500 documented limit) | Generates calm bedside audio playback for approved family instructions and replies |
 | **Family Question Triage** | `sarvam-105b-conversations` | `completionsV2`, `response_format: json_schema`, `max_tokens: 256` | Checks whether a family question can be answered strictly by pointing to an approved instruction line or must escalate to a nurse |
+| **Front-Desk Query Triage (Reception)** | `sarvam-prism` | `decisions.create` (`choice`, `noul`, `score`) | Returns calibrated category, clinical-referral probability, and urgency score as a draft suggestion on reception query tickets (no auto-submit) |
+| **Document Classify & Extract (Reception)** | `sarvam-vision-v1` (`docAi`) | Async `classify` + `extract` (`mode: "basic"`, `auto_orient: true`, `output_format: "json"`) | Suggests document category, extracts ID/metadata fields with confidence scores, and flags patient-name mismatches before manual reception verify |
 
 ## Supported Languages (11 Bulbul `-IN` Locales)
 
