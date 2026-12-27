@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, KeyRound } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { readJsonSafe } from "@/lib/admin";
 
 export function ResetPasswordForm() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +39,7 @@ export function ResetPasswordForm() {
         setError(body?.error ?? `Could not update password (HTTP ${res.status}).`);
         return;
       }
-      router.push(body?.redirectTo ?? "/");
-      router.refresh();
+      window.location.assign(body?.redirectTo ?? "/");
     } catch {
       setError("Network error. Please try again.");
     } finally {
