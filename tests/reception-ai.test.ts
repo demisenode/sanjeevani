@@ -3,9 +3,11 @@ import test from "node:test";
 import {
   checkPatientNameMatch,
   isDocAiTerminalStatus,
+  maskIdNumber,
   parseDocClassifyResult,
   parseDocExtractResult,
   parseQueryTriageResponse,
+  safeSarvamErrorSummary,
   urgencyLabelFromScore,
 } from "../lib/reception-ai";
 
@@ -148,4 +150,32 @@ test("isDocAiTerminalStatus recognizes terminal statuses only", () => {
   assert.equal(isDocAiTerminalStatus("partially_completed"), true);
   assert.equal(isDocAiTerminalStatus("failed"), true);
   assert.equal(isDocAiTerminalStatus("rejected"), true);
+});
+
+test("maskIdNumber keeps only last 4 alphanumeric characters", () => {
+  assert.equal(maskIdNumber("1234 5678 9012"), "XXXX-9012");
+  assert.equal(maskIdNumber("ABCDE1234F"), "XXXX-234F");
+  assert.equal(maskIdNumber("4321"), "XXXX-4321");
+  assert.equal(maskIdNumber("   "), "");
+});
+
+test("parseDocExtractResult masks id_number_masked server-side", () => {
+  const fields = parseDocExtractResult({
+    result: {
+      id_number_masked: "1234 5678 9012",
+    },
+  });
+  assert.equal(fields[0]?.value, "XXXX-9012");
+});
+
+test("safeSarvamErrorSummary strips extra fields and keeps status/message", () => {
+  const summary = safeSarvamErrorSummary({
+    statusCode: 422,
+    message: "Invalid state payload",
+    body: { secret: "patient phone 9999999999" },
+  });
+  assert.deepEqual(summary, {
+    statusCode: 422,
+    message: "Invalid state payload",
+  });
 });

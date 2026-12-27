@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2, Loader2, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
@@ -92,6 +92,7 @@ export function ReceptionQueries({
   const [triaging, setTriaging] = useState(false);
   const [triageSuggestion, setTriageSuggestion] = useState<QueryTriageSuggestion | null>(null);
   const [triageError, setTriageError] = useState<string | null>(null);
+  const triageReqIdRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | QueryStatus>("all");
   const [search, setSearch] = useState("");
@@ -132,6 +133,8 @@ export function ReceptionQueries({
       setTriageError(parsed.error.issues[0]?.message ?? "Enter a query note first.");
       return;
     }
+    const reqId = triageReqIdRef.current + 1;
+    triageReqIdRef.current = reqId;
     setTriaging(true);
     try {
       const response = await fetch("/api/reception/queries/triage", {
@@ -144,6 +147,7 @@ export function ReceptionQueries({
         suggestion?: QueryTriageSuggestion;
         error?: string;
       };
+      if (triageReqIdRef.current !== reqId) return;
       if (!response.ok || !payload.ok || !payload.suggestion) {
         const msg = payload.error ?? "Sarvam Prism is unavailable. Select a category manually.";
         setTriageError(msg);
@@ -151,14 +155,19 @@ export function ReceptionQueries({
       }
       setTriageSuggestion(payload.suggestion);
     } catch {
+      if (triageReqIdRef.current !== reqId) return;
       setTriageError("Network error while contacting Sarvam Prism. Select a category manually.");
     } finally {
-      setTriaging(false);
+      if (triageReqIdRef.current === reqId) {
+        setTriaging(false);
+      }
     }
   }
 
   async function createQuery() {
     setError(null);
+    triageReqIdRef.current += 1;
+    setTriaging(false);
     const parsed = createQuerySchema.safeParse({
       category,
       note,
@@ -371,7 +380,7 @@ export function ReceptionQueries({
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="query-caller">Caller name</Label>
                 <Input
@@ -397,7 +406,17 @@ export function ReceptionQueries({
                 id="query-note"
                 rows={3}
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  if (triageSuggestion || triageError) {
+                    setTriageSuggestion(null);
+                    setTriageError(null);
+                  }
+                  if (triaging) {
+                    triageReqIdRef.current += 1;
+                    setTriaging(false);
+                  }
+                }}
                 placeholder="What did the family or visitor ask at the desk?"
               />
             </div>
@@ -410,7 +429,11 @@ export function ReceptionQueries({
           ) : null}
 
           {triageSuggestion ? (
-            <div className="space-y-2 rounded-[14px] border border-brand/25 bg-primary-soft p-3.5 text-sm">
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-2 rounded-[14px] border border-brand/25 bg-primary-soft p-3.5 text-sm"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
@@ -429,7 +452,7 @@ export function ReceptionQueries({
                   size="sm"
                   variant="outline"
                   onClick={() => setCategory(triageSuggestion.category)}
-                  className="min-h-9 bg-surface"
+                  className="bg-surface"
                 >
                   Apply category
                 </Button>
@@ -461,7 +484,12 @@ export function ReceptionQueries({
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={creating} onClick={() => void createQuery()}>
+            <Button
+              type="button"
+              disabled={creating || triaging}
+              onClick={() => void createQuery()}
+            >
+              {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {creating ? "Creating…" : "Create query"}
             </Button>
             <Button
@@ -676,7 +704,6 @@ export function ReceptionQueries({
                           variant="outline"
                           size="sm"
                           onClick={() => startEdit(row)}
-                          className="min-h-10"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
@@ -692,7 +719,6 @@ export function ReceptionQueries({
                                 setActionTarget({ id: row.id, kind: "resolve" });
                                 setActionNote("");
                               }}
-                              className="min-h-10"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Resolve
@@ -706,7 +732,6 @@ export function ReceptionQueries({
                                 setActionTarget({ id: row.id, kind: "refer" });
                                 setActionNote("");
                               }}
-                              className="min-h-10"
                             >
                               <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
                               Refer to clinical

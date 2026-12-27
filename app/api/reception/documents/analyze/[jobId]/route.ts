@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireStaffRole } from "@/lib/api";
-import { docAiJobKindSchema } from "@/lib/reception-ai";
-import { pollReceptionDocAiJob } from "@/lib/sarvam/client";
+import { docAiJobKindSchema, safeSarvamErrorSummary } from "@/lib/reception-ai";
+import { pollReceptionDocAiJob, verifyDocAiJobToken } from "@/lib/sarvam/client";
 
 export async function GET(
   request: Request,
@@ -24,14 +24,32 @@ export async function GET(
     return NextResponse.json({ error: "Invalid analysis kind." }, { status: 400 });
   }
 
+  const token = url.searchParams.get("token") ?? "";
+  if (
+    !token ||
+    !verifyDocAiJobToken(token, {
+      jobId,
+      kind: parsedKind.data,
+      userId: auth.session.userId,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "Invalid or expired analysis token." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   try {
     const polled = await pollReceptionDocAiJob(jobId, parsedKind.data);
-    return NextResponse.json({ ok: true, ...polled });
+    return NextResponse.json(
+      { ok: true, ...polled },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
-    console.error("[api/reception/documents/analyze/poll] failed:", err);
+    console.error("[api/reception/documents/analyze/poll] failed:", safeSarvamErrorSummary(err));
     return NextResponse.json(
       { error: "Could not check Sarvam DocAI status. Review the document manually." },
-      { status: 502 },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

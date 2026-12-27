@@ -198,6 +198,34 @@ export function parseDocClassifyResult(payload: unknown): DocClassifySuggestion 
   };
 }
 
+export function maskIdNumber(value: string): string {
+  const trimmed = value.trim();
+  const alnum = trimmed.replace(/[^a-zA-Z0-9]/g, "");
+  if (alnum.length <= 4) return alnum ? `XXXX-${alnum}` : "";
+  return `XXXX-${alnum.slice(-4)}`;
+}
+
+export function safeSarvamErrorSummary(err: unknown): {
+  statusCode: number | null;
+  message: string;
+} {
+  if (!err || typeof err !== "object") {
+    return { statusCode: null, message: String(err) };
+  }
+  const record = err as Record<string, unknown>;
+  const statusCode =
+    typeof record.statusCode === "number"
+      ? record.statusCode
+      : typeof record.status === "number"
+        ? record.status
+        : null;
+  const message =
+    typeof record.message === "string"
+      ? record.message.slice(0, 200)
+      : "Sarvam request failed";
+  return { statusCode, message };
+}
+
 export function parseDocExtractResult(payload: unknown): DocExtractedField[] {
   if (!isRecord(payload) || !isRecord(payload.result)) return [];
   const result = payload.result;
@@ -207,14 +235,16 @@ export function parseDocExtractResult(payload: unknown): DocExtractedField[] {
   for (const [key, label] of Object.entries(EXTRACT_FIELD_LABELS)) {
     const rawValue = result[key];
     if (rawValue === null || rawValue === undefined) continue;
-    const text = String(rawValue).trim();
-    if (!text) continue;
+    const rawText = String(rawValue).trim();
+    if (!rawText) continue;
+    const value = key === "id_number_masked" ? maskIdNumber(rawText) : rawText;
+    if (!value) continue;
     const annotation = annotations[key];
     const confidence =
       isRecord(annotation) && typeof annotation.confidence === "number"
         ? annotation.confidence
         : null;
-    fields.push({ key, label, value: text, confidence });
+    fields.push({ key, label, value, confidence });
   }
   return fields;
 }

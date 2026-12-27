@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseJsonBody, requireStaffRole } from "@/lib/api";
-import { triageQueryRequestSchema } from "@/lib/reception-ai";
+import { safeSarvamErrorSummary, triageQueryRequestSchema } from "@/lib/reception-ai";
 import { triageReceptionQuery } from "@/lib/sarvam/client";
 
 export async function POST(request: Request) {
@@ -21,9 +21,12 @@ export async function POST(request: Request) {
         { status: 502 },
       );
     }
-    return NextResponse.json({ ok: true, suggestion });
+    return NextResponse.json(
+      { ok: true, suggestion },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
-    console.error("[api/reception/queries/triage] Sarvam Prism failed:", err);
+    console.error("[api/reception/queries/triage] Sarvam Prism failed:", safeSarvamErrorSummary(err));
     return NextResponse.json(
       { error: "Sarvam Prism is unavailable right now. Select a category manually." },
       { status: 502 },
