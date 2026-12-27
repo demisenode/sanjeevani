@@ -346,6 +346,10 @@ export interface AdmissionDictateDraft {
 
 export function parseAdmissionDictateOutput(output: unknown): AdmissionDictateDraft | null {
   let obj: unknown = output;
+  // Sarvam Dictate returns `output` as `{ text, degraded, usage }` (not a bare JSON string).
+  if (isRecord(obj) && typeof obj.text === "string" && !("full_name" in obj)) {
+    obj = obj.text;
+  }
   if (typeof obj === "string") {
     const cleaned = obj.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
     try {

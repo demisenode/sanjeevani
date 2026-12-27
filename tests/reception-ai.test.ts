@@ -210,3 +210,19 @@ test("parseAdmissionDictateOutput drops out-of-range age and empty objects", () 
   assert.equal(parseAdmissionDictateOutput({ full_name: null, age: 250 }), null);
   assert.equal(parseAdmissionDictateOutput("not json"), null);
 });
+
+test("parseAdmissionDictateOutput unwraps live DictateOutput { text, degraded, usage }", () => {
+  const parsed = parseAdmissionDictateOutput({
+    degraded: null,
+    text: '{"full_name":"Asha Devi","age":58,"phone":"9876543210","attendant_name":"Ramesh","attendant_phone":"9123456780","language":"hi-IN"}',
+    usage: {},
+  });
+  assert.deepEqual(parsed, {
+    fullName: "Asha Devi",
+    age: 58,
+    phone: "9876543210",
+    attendantName: "Ramesh",
+    attendantPhone: "9123456780",
+    language: "hi-IN",
+  });
+});
