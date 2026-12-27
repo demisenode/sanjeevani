@@ -38,6 +38,8 @@ export interface StaffSession {
   email: string | null;
   fullName: string;
   role: UserRole;
+  isActive: boolean;
+  mustResetPassword: boolean;
 }
 
 export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
@@ -51,16 +53,19 @@ export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
 
   const { data: profile, error: profileError } = await supabase
     .from("staff_profiles")
-    .select("full_name, role")
+    .select("full_name, role, is_active, must_reset_password")
     .eq("id", userId)
     .single();
 
   if (profileError || !profile || !isUserRole(profile.role)) return null;
+  if (profile.is_active === false) return null;
 
   return {
     userId,
     email: typeof claims?.email === "string" ? claims.email : null,
     fullName: profile.full_name,
     role: profile.role,
+    isActive: true,
+    mustResetPassword: Boolean(profile.must_reset_password),
   };
 });

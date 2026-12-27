@@ -46,6 +46,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (pathname === "/reset-password" && !hasUser) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Enforce forced password reset before accessing role workspaces.
+  if (hasUser && requiredRole && pathname !== "/reset-password") {
+    const userId = claimsData!.claims!.sub as string;
+    const { data: profile } = await supabase
+      .from("staff_profiles")
+      .select("must_reset_password")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profile?.must_reset_password === true) {
+      const resetUrl = request.nextUrl.clone();
+      resetUrl.pathname = "/reset-password";
+      resetUrl.search = "";
+      return NextResponse.redirect(resetUrl);
+    }
+  }
+
   // Staff pages and "/" verify full profile + role via getStaffSession().
   // Only check my_role here when a signed-in user hits /login directly.
   if (hasUser && pathname === "/login") {
@@ -63,5 +85,13 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/login", "/doctor/:path*", "/nurse/:path*", "/dispensary/:path*", "/reception/:path*"],
+  matcher: [
+    "/login",
+    "/reset-password",
+    "/doctor/:path*",
+    "/nurse/:path*",
+    "/dispensary/:path*",
+    "/reception/:path*",
+    "/admin/:path*",
+  ],
 };

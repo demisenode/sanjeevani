@@ -18,11 +18,13 @@ const STAFF_SEED: ReadonlyArray<{
   email: string;
   fullName: string;
   role: UserRole;
+  staffCode: string;
 }> = [
-  { email: "doctor@sanjeevani.demo", fullName: "Dr. Meera Kulkarni", role: "doctor" },
-  { email: "nurse@sanjeevani.demo", fullName: "Sister Ananya Nair", role: "nurse" },
-  { email: "dispensary@sanjeevani.demo", fullName: "Rohan Deshmukh", role: "dispensary" },
-  { email: "receptionist@sanjeevani.demo", fullName: "Priya Sharma", role: "receptionist" },
+  { email: "doctor@sanjeevani.demo", fullName: "Dr. Meera Kulkarni", role: "doctor", staffCode: "SJ-DOC-001" },
+  { email: "nurse@sanjeevani.demo", fullName: "Sister Ananya Nair", role: "nurse", staffCode: "SJ-NUR-001" },
+  { email: "dispensary@sanjeevani.demo", fullName: "Rohan Deshmukh", role: "dispensary", staffCode: "SJ-DSP-001" },
+  { email: "receptionist@sanjeevani.demo", fullName: "Priya Sharma", role: "receptionist", staffCode: "SJ-REC-001" },
+  { email: "admin@sanjeevani.demo", fullName: "Hospital Admin", role: "admin", staffCode: "SJ-ADM-001" },
 ];
 
 const PATIENT_SEED: ReadonlyArray<{
@@ -153,7 +155,14 @@ async function main() {
     const { error: profileError } = await admin
       .from("staff_profiles")
       .upsert(
-        { id: user.id, full_name: staff.fullName, role: staff.role },
+        {
+          id: user.id,
+          full_name: staff.fullName,
+          role: staff.role,
+          staff_code: staff.staffCode,
+          is_active: true,
+          must_reset_password: false,
+        },
         { onConflict: "id" },
       );
     if (profileError) throw profileError;
