@@ -169,6 +169,14 @@ export interface AdminAnalyticsPayload {
   };
 }
 
+export async function readJsonSafe<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export function formatIstTimestamp(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-IN", {

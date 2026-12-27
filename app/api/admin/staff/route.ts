@@ -28,16 +28,25 @@ export async function GET(request: Request) {
   }
 
   const adminClient = createSupabaseAdminClient();
-  const { data: usersData, error: usersError } = await adminClient.auth.admin.listUsers({
-    page: 1,
-    perPage: 200,
-  });
-  if (usersError) {
-    console.error("[admin/staff GET] listUsers error:", usersError.message);
-  }
   const emailById = new Map<string, string>();
-  for (const user of usersData?.users ?? []) {
-    if (user.id && user.email) emailById.set(user.id, user.email);
+  const perPage = 200;
+  for (let page = 1; page <= 20; page += 1) {
+    const { data: usersData, error: usersError } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+    if (usersError) {
+      console.error("[admin/staff GET] listUsers error:", usersError.message);
+      return NextResponse.json(
+        { error: "Could not load staff emails from auth service." },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+    const batch = usersData?.users ?? [];
+    for (const user of batch) {
+      if (user.id && user.email) emailById.set(user.id, user.email);
+    }
+    if (batch.length < perPage) break;
   }
 
   const rows: AdminStaffRow[] = (profiles ?? [])
@@ -106,7 +115,13 @@ export async function POST(request: Request) {
 
   if (rpcError || !Array.isArray(profileRows) || profileRows.length === 0) {
     // Roll back orphan auth user on profile failure so email stays usable.
-    await adminClient.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+    const { error: rollbackErr } = await adminClient.auth.admin.deleteUser(created.user.id);
+    if (rollbackErr) {
+      console.error(
+        `[admin/staff POST] failed to roll back orphan auth user ${created.user.id}:`,
+        rollbackErr.message,
+      );
+    }
     return safeRpcErrorResponse(
       rpcError ?? { message: "Could not save staff profile." },
       "Could not save staff profile.",

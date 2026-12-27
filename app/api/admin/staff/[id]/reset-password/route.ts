@@ -36,18 +36,6 @@ export async function POST(
   }
 
   const temporaryPassword = generateTemporaryPassword(16);
-  const adminClient = createSupabaseAdminClient();
-  const { error: authErr } = await adminClient.auth.admin.updateUserById(idParsed.id, {
-    password: temporaryPassword,
-  });
-
-  if (authErr) {
-    return NextResponse.json(
-      { error: "Could not reset password." },
-      { status: 400, headers: NO_STORE },
-    );
-  }
-
   const { error: rpcError } = await supabase.rpc("admin_upsert_staff_profile", {
     p_id: idParsed.id,
     p_full_name: current.full_name,
@@ -63,8 +51,21 @@ export async function POST(
   if (rpcError) {
     return safeRpcErrorResponse(
       rpcError,
-      "Password reset, but audit/flag update failed.",
+      "Could not flag account for password reset.",
       "admin/staff/reset-password POST",
+    );
+  }
+
+  const adminClient = createSupabaseAdminClient();
+  const { error: authErr } = await adminClient.auth.admin.updateUserById(idParsed.id, {
+    password: temporaryPassword,
+  });
+
+  if (authErr) {
+    console.error("[admin/staff/reset-password] auth updateUserById failed:", authErr.message);
+    return NextResponse.json(
+      { error: "Account flagged for reset, but password rotation failed. Retry." },
+      { status: 502, headers: NO_STORE },
     );
   }
 

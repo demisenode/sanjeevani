@@ -6,6 +6,11 @@ import {
   requiredRoleForPath,
   resolvePostLoginRedirect,
 } from "../lib/auth";
+import {
+  completePasswordResetSchema,
+  STAFF_CODE_REGEX,
+  staffStatusSchema,
+} from "../lib/admin";
 
 test("isUserRole validates only staff roles", () => {
   assert.equal(isUserRole("doctor"), true);
@@ -63,4 +68,20 @@ test("resolvePostLoginRedirect sends each role to its workspace", () => {
   assert.equal(resolvePostLoginRedirect("receptionist"), "/reception");
   assert.equal(resolvePostLoginRedirect("admin"), "/admin");
   assert.equal(resolvePostLoginRedirect(null), "/login?error=no_role");
+});
+
+test("admin schemas validate staff codes, status reasons, and reset passwords", () => {
+  assert.equal(STAFF_CODE_REGEX.test("SJ-ADM-001"), true);
+  assert.equal(STAFF_CODE_REGEX.test("SJ-NUR-1234"), true);
+  assert.equal(STAFF_CODE_REGEX.test("SJ-XYZ-001"), false);
+  assert.equal(STAFF_CODE_REGEX.test("SJ-NUR-01"), false);
+
+  assert.equal(staffStatusSchema.safeParse({ active: false, reason: "Left role" }).success, true);
+  assert.equal(staffStatusSchema.safeParse({ active: false, reason: "no" }).success, false);
+
+  assert.equal(completePasswordResetSchema.safeParse({ password: "short" }).success, false);
+  assert.equal(
+    completePasswordResetSchema.safeParse({ password: "ValidPassword123!" }).success,
+    true,
+  );
 });

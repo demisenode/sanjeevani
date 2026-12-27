@@ -7,46 +7,75 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatIstTimestamp, type AdminAuditRow, type AdminBedsideLinkRow } from "@/lib/admin";
+import {
+  formatIstTimestamp,
+  readJsonSafe,
+  type AdminAuditRow,
+  type AdminBedsideLinkRow,
+} from "@/lib/admin";
 
 export function AdminAuditPanel() {
   const [events, setEvents] = useState<AdminAuditRow[]>([]);
   const [links, setLinks] = useState<AdminBedsideLinkRow[]>([]);
   const [source, setSource] = useState<"all" | "admin" | "reception">("all");
   const [actionFilter, setActionFilter] = useState("");
+  const [debouncedAction, setDebouncedAction] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ source, limit: "50" });
-      if (actionFilter.trim()) params.set("action", actionFilter.trim());
-      const [auditRes, linksRes] = await Promise.all([
-        fetch(`/api/admin/audit?${params.toString()}`, { cache: "no-store" }),
-        fetch("/api/admin/bedside-links", { cache: "no-store" }),
-      ]);
-      const auditBody = (await auditRes.json()) as { events?: AdminAuditRow[]; error?: string };
-      const linksBody = (await linksRes.json()) as { links?: AdminBedsideLinkRow[]; error?: string };
-      if (!auditRes.ok) {
-        setError(auditBody.error ?? "Failed to load audit log.");
-        return;
-      }
-      setEvents(auditBody.events ?? []);
-      setLinks(linksRes.ok ? (linksBody.links ?? []) : []);
-    } catch {
-      setError("Network error while loading audit data.");
-    } finally {
-      setLoading(false);
-    }
-  }, [actionFilter, source]);
+  const [linksError, setLinksError] = useState<string | null>(null);
+  const [revokingHash, setRevokingHash] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      void loadData();
-    }, 0);
+      setDebouncedAction(actionFilter.trim());
+    }, 250);
     return () => window.clearTimeout(id);
+  }, [actionFilter]);
+
+  const loadData = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    setLinksError(null);
+    try {
+      const params = new URLSearchParams({ source, limit: "50" });
+      if (debouncedAction) params.set("action", debouncedAction);
+      const [auditRes, linksRes] = await Promise.all([
+        fetch(`/api/admin/audit?${params.toString()}`, { cache: "no-store", signal }),
+        fetch("/api/admin/bedside-links", { cache: "no-store", signal }),
+      ]);
+      const [auditBody, linksBody] = await Promise.all([
+        readJsonSafe<{ events?: AdminAuditRow[]; error?: string }>(auditRes),
+        readJsonSafe<{ links?: AdminBedsideLinkRow[]; error?: string }>(linksRes),
+      ]);
+      if (signal?.aborted) return;
+      if (!auditRes.ok) {
+        setError(auditBody?.error ?? `Failed to load audit log (HTTP ${auditRes.status}).`);
+      } else {
+        setEvents(auditBody?.events ?? []);
+      }
+      if (!linksRes.ok) {
+        setLinksError(linksBody?.error ?? `Failed to load active QR links (HTTP ${linksRes.status}).`);
+        setLinks([]);
+      } else {
+        setLinks(linksBody?.links ?? []);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError("Network error while loading audit data.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [debouncedAction, source]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const id = window.setTimeout(() => {
+      void loadData(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(id);
+      controller.abort();
+    };
   }, [loadData]);
 
   async function handleRevokeLink(link: AdminBedsideLinkRow) {
@@ -56,17 +85,24 @@ export function AdminAuditPanel() {
     );
     if (!reason || reason.trim().length < 3) return;
     setError(null);
-    const res = await fetch("/api/admin/bedside-links/revoke", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tokenHash: link.tokenHash, reason: reason.trim() }),
-    });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(body.error ?? "Could not revoke bedside QR link.");
-      return;
+    setRevokingHash(link.tokenHash);
+    try {
+      const res = await fetch("/api/admin/bedside-links/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tokenHash: link.tokenHash, reason: reason.trim() }),
+      });
+      const body = await readJsonSafe<{ error?: string }>(res);
+      if (!res.ok) {
+        setError(body?.error ?? `Could not revoke bedside QR link (HTTP ${res.status}).`);
+        return;
+      }
+      await loadData();
+    } catch {
+      setError("Network error while revoking bedside QR link.");
+    } finally {
+      setRevokingHash(null);
     }
-    await loadData();
   }
 
   return (
@@ -89,7 +125,14 @@ export function AdminAuditPanel() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {links.length === 0 ? (
+          {linksError ? (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertDescription>{linksError}</AlertDescription>
+            </Alert>
+          ) : loading ? (
+            <p className="text-sm text-muted-foreground">Loading active bedside QR links...</p>
+          ) : links.length === 0 ? (
             <p className="text-sm text-muted-foreground">No active bedside QR links.</p>
           ) : (
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -102,8 +145,14 @@ export function AdminAuditPanel() {
                       Expires {formatIstTimestamp(link.expiresAt)}
                     </div>
                   </div>
-                  <Button type="button" size="sm" variant="destructive" onClick={() => void handleRevokeLink(link)}>
-                    Force revoke
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={revokingHash === link.tokenHash}
+                    onClick={() => void handleRevokeLink(link)}
+                  >
+                    {revokingHash === link.tokenHash ? "Revoking..." : "Force revoke"}
                   </Button>
                 </div>
               ))}
@@ -133,6 +182,7 @@ export function AdminAuditPanel() {
               <option value="reception">Reception only</option>
             </select>
             <Input
+              aria-label="Filter by action"
               placeholder="Filter action (e.g. staff, bed)..."
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}

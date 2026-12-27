@@ -46,20 +46,6 @@ export async function PATCH(
     );
   }
 
-  if (nextRole !== current.role) {
-    const adminClient = createSupabaseAdminClient();
-    const { data: existingAuth } = await adminClient.auth.admin.getUserById(idParsed.id);
-    const { error: authErr } = await adminClient.auth.admin.updateUserById(idParsed.id, {
-      app_metadata: { ...(existingAuth?.user?.app_metadata ?? {}), role: nextRole },
-    });
-    if (authErr) {
-      return NextResponse.json(
-        { error: "Could not update auth role metadata." },
-        { status: 400, headers: NO_STORE },
-      );
-    }
-  }
-
   const { data: updated, error: rpcError } = await supabase.rpc("admin_upsert_staff_profile", {
     p_id: idParsed.id,
     p_full_name: nextName,
@@ -74,6 +60,28 @@ export async function PATCH(
 
   if (rpcError) {
     return safeRpcErrorResponse(rpcError, "Could not update staff member.", "admin/staff PATCH");
+  }
+
+  if (nextRole !== current.role) {
+    const adminClient = createSupabaseAdminClient();
+    const { data: existingAuth, error: getUserError } = await adminClient.auth.admin.getUserById(idParsed.id);
+    if (getUserError || !existingAuth?.user) {
+      console.error("[admin/staff PATCH] getUserById failed after DB update:", getUserError?.message);
+      return NextResponse.json(
+        { error: "Profile updated, but auth role metadata could not be read. Retry role sync." },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+    const { error: authErr } = await adminClient.auth.admin.updateUserById(idParsed.id, {
+      app_metadata: { ...(existingAuth.user.app_metadata ?? {}), role: nextRole },
+    });
+    if (authErr) {
+      console.error("[admin/staff PATCH] updateUserById failed after DB update:", authErr.message);
+      return NextResponse.json(
+        { error: "Profile updated, but auth role metadata sync failed. Retry role sync." },
+        { status: 502, headers: NO_STORE },
+      );
+    }
   }
 
   return NextResponse.json({ staff: updated?.[0] ?? null }, { headers: NO_STORE });

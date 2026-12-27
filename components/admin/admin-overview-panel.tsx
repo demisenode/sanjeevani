@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/constants";
-import type { AdminAnalyticsPayload } from "@/lib/admin";
+import { readJsonSafe, type AdminAnalyticsPayload } from "@/lib/admin";
 
 function BarRow({ label, value, max }: { label: string; value: number; max: number }) {
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
@@ -29,29 +29,37 @@ export function AdminOverviewPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/analytics?days=${days}`, { cache: "no-store" });
-      const body = (await res.json()) as { analytics?: AdminAnalyticsPayload; error?: string };
-      if (!res.ok || !body.analytics) {
-        setError(body.error ?? "Could not load analytics.");
+      const res = await fetch(`/api/admin/analytics?days=${days}`, { cache: "no-store", signal });
+      const body = await readJsonSafe<{ analytics?: AdminAnalyticsPayload; error?: string }>(res);
+      if (signal?.aborted) return;
+      if (!res.ok || !body?.analytics) {
+        setData(null);
+        setError(body?.error ?? `Could not load analytics (HTTP ${res.status}).`);
         return;
       }
       setData(body.analytics);
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setData(null);
       setError("Network error while loading analytics.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [days]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const id = window.setTimeout(() => {
-      void loadAnalytics();
+      void loadAnalytics(controller.signal);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      controller.abort();
+    };
   }, [loadAnalytics]);
 
   const localeEntries = Object.entries(data?.safety_multilingual.approved_guides_by_locale ?? {});

@@ -68,6 +68,10 @@ export async function POST(
   });
   if (banError) {
     console.error("[admin/staff/status] auth ban update failed:", banError.message);
+    return NextResponse.json(
+      { error: "Account status updated in DB, but auth ban state failed to sync. Retry." },
+      { status: 502, headers: NO_STORE },
+    );
   }
 
   return NextResponse.json({ staff: updated?.[0] ?? null }, { headers: NO_STORE });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readJsonSafe } from "@/lib/admin";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -35,12 +36,12 @@ export function ResetPasswordForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const body = (await res.json()) as { error?: string; redirectTo?: string };
+      const body = await readJsonSafe<{ error?: string; redirectTo?: string }>(res);
       if (!res.ok) {
-        setError(body.error ?? "Could not update password.");
+        setError(body?.error ?? `Could not update password (HTTP ${res.status}).`);
         return;
       }
-      router.push(body.redirectTo ?? "/");
+      router.push(body?.redirectTo ?? "/");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { AdminBedRow, BedStatus } from "@/lib/admin";
+import { readJsonSafe, type AdminBedRow, type BedStatus } from "@/lib/admin";
 
 export function AdminBedsPanel() {
   const [beds, setBeds] = useState<AdminBedRow[]>([]);
@@ -17,18 +17,20 @@ export function AdminBedsPanel() {
   const [label, setLabel] = useState("");
   const [ward, setWard] = useState("General Ward");
   const [saving, setSaving] = useState(false);
+  const [busyWard, setBusyWard] = useState<string | null>(null);
+  const [busyBedId, setBusyBedId] = useState<string | null>(null);
 
   const loadBeds = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/admin/beds", { cache: "no-store" });
-      const body = (await res.json()) as { beds?: AdminBedRow[]; error?: string };
+      const body = await readJsonSafe<{ beds?: AdminBedRow[]; error?: string }>(res);
       if (!res.ok) {
-        setError(body.error ?? "Failed to load beds.");
+        setError(body?.error ?? `Failed to load beds (HTTP ${res.status}).`);
         return;
       }
-      setBeds(body.beds ?? []);
+      setBeds(body?.beds ?? []);
     } catch {
       setError("Network error while loading beds.");
     } finally {
@@ -63,9 +65,9 @@ export function AdminBedsPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label, ward }),
       });
-      const body = (await res.json()) as { error?: string };
+      const body = await readJsonSafe<{ error?: string }>(res);
       if (!res.ok) {
-        setError(body.error ?? "Could not create bed.");
+        setError(body?.error ?? `Could not create bed (HTTP ${res.status}).`);
         return;
       }
       setLabel("");
@@ -81,19 +83,30 @@ export function AdminBedsPanel() {
     const nextWard = window.prompt(`Rename ward "${currentWard}" to:`, currentWard);
     if (!nextWard || !nextWard.trim() || nextWard.trim() === currentWard) return;
     setError(null);
-    for (const bed of wardBeds) {
-      const res = await fetch(`/api/admin/beds/${bed.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ward: nextWard.trim() }),
-      });
-      if (!res.ok) {
-        const body = (await res.json()) as { error?: string };
-        setError(body.error ?? "Could not rename ward.");
-        break;
+    setBusyWard(currentWard);
+    let updatedCount = 0;
+    try {
+      for (const bed of wardBeds) {
+        const res = await fetch(`/api/admin/beds/${bed.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ward: nextWard.trim() }),
+        });
+        if (!res.ok) {
+          const body = await readJsonSafe<{ error?: string }>(res);
+          const partial = updatedCount > 0 ? ` (${updatedCount}/${wardBeds.length} beds updated.)` : "";
+          setError(`${body?.error ?? `Could not rename ward (HTTP ${res.status}).`}${partial}`);
+          break;
+        }
+        updatedCount += 1;
       }
+      await loadBeds();
+    } catch {
+      const partial = updatedCount > 0 ? ` (${updatedCount}/${wardBeds.length} beds updated.)` : "";
+      setError(`Network error while renaming ward.${partial}`);
+    } finally {
+      setBusyWard(null);
     }
-    await loadBeds();
   }
 
   async function handleSetStatus(bed: AdminBedRow, status: BedStatus) {
@@ -104,17 +117,24 @@ export function AdminBedsPanel() {
       maintenanceReason = input.trim();
     }
     setError(null);
-    const res = await fetch(`/api/admin/beds/${bed.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, maintenanceReason }),
-    });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(body.error ?? "Could not update bed status.");
-      return;
+    setBusyBedId(bed.id);
+    try {
+      const res = await fetch(`/api/admin/beds/${bed.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, maintenanceReason }),
+      });
+      const body = await readJsonSafe<{ error?: string }>(res);
+      if (!res.ok) {
+        setError(body?.error ?? `Could not update bed status (HTTP ${res.status}).`);
+        return;
+      }
+      await loadBeds();
+    } catch {
+      setError("Network error while updating bed status.");
+    } finally {
+      setBusyBedId(null);
     }
-    await loadBeds();
   }
 
   return (
@@ -159,7 +179,7 @@ export function AdminBedsPanel() {
       ) : (
         groupedByWard.map(([wardName, wardBeds]) => (
           <Card key={wardName} className="rounded-[14px] border-border-soft bg-surface">
-            <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2 text-lg text-ink">
                   <BedDouble className="h-5 w-5 text-brand" aria-hidden="true" />
@@ -169,8 +189,14 @@ export function AdminBedsPanel() {
                   {wardBeds.length} beds · {wardBeds.filter((b) => b.isOccupied).length} occupied
                 </CardDescription>
               </div>
-              <Button type="button" size="sm" variant="outline" onClick={() => void handleRenameWard(wardName, wardBeds)}>
-                Rename ward
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busyWard === wardName}
+                onClick={() => void handleRenameWard(wardName, wardBeds)}
+              >
+                {busyWard === wardName ? "Renaming..." : "Rename ward"}
               </Button>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -205,7 +231,13 @@ export function AdminBedsPanel() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {bed.status !== "active" ? (
-                      <Button type="button" size="sm" variant="outline" onClick={() => void handleSetStatus(bed, "active")}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busyBedId === bed.id}
+                        onClick={() => void handleSetStatus(bed, "active")}
+                      >
                         Set active
                       </Button>
                     ) : null}
@@ -214,7 +246,7 @@ export function AdminBedsPanel() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={bed.isOccupied}
+                        disabled={bed.isOccupied || busyBedId === bed.id}
                         onClick={() => void handleSetStatus(bed, "maintenance")}
                       >
                         Maintenance
@@ -225,7 +257,7 @@ export function AdminBedsPanel() {
                         type="button"
                         size="sm"
                         variant="destructive"
-                        disabled={bed.isOccupied}
+                        disabled={bed.isOccupied || busyBedId === bed.id}
                         onClick={() => void handleSetStatus(bed, "inactive")}
                       >
                         Inactive

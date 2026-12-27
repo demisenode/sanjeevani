@@ -26,6 +26,15 @@ export async function requireStaffRole(
       error: NextResponse.json({ error: forbiddenMessage }, { status: 403 }),
     };
   }
+  if (session.mustResetPassword) {
+    return {
+      session: null,
+      error: NextResponse.json(
+        { error: "Password reset required before continuing." },
+        { status: 403 },
+      ),
+    };
+  }
   return { session, error: null };
 }
 

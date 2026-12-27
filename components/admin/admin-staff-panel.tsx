@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS, USER_ROLES, type UserRole } from "@/lib/constants";
-import type { AdminStaffRow } from "@/lib/admin";
+import { readJsonSafe, type AdminStaffRow } from "@/lib/admin";
 
 interface StaffPanelProps {
   currentAdminId: string;
@@ -21,14 +21,16 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
 
   // Create form state
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<UserRole>("nurse");
-  const [staffCode, setStaffCode] = useState("SJ-NUR-002");
+  const [staffCode, setStaffCode] = useState("");
   const [department, setDepartment] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -38,33 +40,46 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
   const [copied, setCopied] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
 
-  const loadStaff = useCallback(async () => {
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [search]);
+
+  const loadStaff = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
       if (roleFilter !== "all") params.set("role", roleFilter);
       if (statusFilter !== "all") params.set("status", statusFilter);
-      if (search.trim()) params.set("q", search.trim());
-      const res = await fetch(`/api/admin/staff?${params.toString()}`, { cache: "no-store" });
-      const body = (await res.json()) as { staff?: AdminStaffRow[]; error?: string };
+      if (debouncedSearch) params.set("q", debouncedSearch);
+      const res = await fetch(`/api/admin/staff?${params.toString()}`, { cache: "no-store", signal });
+      const body = await readJsonSafe<{ staff?: AdminStaffRow[]; error?: string }>(res);
+      if (signal?.aborted) return;
       if (!res.ok) {
-        setError(body.error ?? "Failed to load staff.");
+        setError(body?.error ?? `Failed to load staff (HTTP ${res.status}).`);
         return;
       }
-      setStaff(body.staff ?? []);
-    } catch {
+      setStaff(body?.staff ?? []);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError("Network error while loading staff.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [roleFilter, search, statusFilter]);
+  }, [debouncedSearch, roleFilter, statusFilter]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const id = window.setTimeout(() => {
-      void loadStaff();
+      void loadStaff(controller.signal);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      controller.abort();
+    };
   }, [loadStaff]);
 
   function openOneTimePassword(pwd: string) {
@@ -84,14 +99,15 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, fullName, role, staffCode, department: department || undefined }),
       });
-      const body = (await res.json()) as { temporaryPassword?: string; error?: string };
+      const body = await readJsonSafe<{ temporaryPassword?: string; error?: string }>(res);
       if (!res.ok) {
-        setError(body.error ?? "Could not create staff account.");
+        setError(body?.error ?? `Could not create staff account (HTTP ${res.status}).`);
         return;
       }
-      if (body.temporaryPassword) openOneTimePassword(body.temporaryPassword);
+      if (body?.temporaryPassword) openOneTimePassword(body.temporaryPassword);
       setEmail("");
       setFullName("");
+      setStaffCode("");
       setDepartment("");
       await loadStaff();
     } catch {
@@ -109,41 +125,59 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
     );
     if (!reason || reason.trim().length < 3) return;
     setError(null);
-    const res = await fetch(`/api/admin/staff/${member.id}/status`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: nextActive, reason: reason.trim() }),
-    });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(body.error ?? "Could not update account status.");
-      return;
+    setBusyMemberId(member.id);
+    try {
+      const res = await fetch(`/api/admin/staff/${member.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive, reason: reason.trim() }),
+      });
+      const body = await readJsonSafe<{ error?: string }>(res);
+      if (!res.ok) {
+        setError(body?.error ?? `Could not update account status (HTTP ${res.status}).`);
+        return;
+      }
+      await loadStaff();
+    } catch {
+      setError("Network error while updating account status.");
+    } finally {
+      setBusyMemberId(null);
     }
-    await loadStaff();
   }
 
   async function handleResetPassword(member: AdminStaffRow) {
     const reason = window.prompt(`Reset password for ${member.fullName}? Enter reason:`, "Requested password reset");
     if (!reason || reason.trim().length < 3) return;
     setError(null);
-    const res = await fetch(`/api/admin/staff/${member.id}/reset-password`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: reason.trim() }),
-    });
-    const body = (await res.json()) as { temporaryPassword?: string; error?: string };
-    if (!res.ok) {
-      setError(body.error ?? "Could not reset password.");
-      return;
+    setBusyMemberId(member.id);
+    try {
+      const res = await fetch(`/api/admin/staff/${member.id}/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const body = await readJsonSafe<{ temporaryPassword?: string; error?: string }>(res);
+      if (!res.ok) {
+        setError(body?.error ?? `Could not reset password (HTTP ${res.status}).`);
+        return;
+      }
+      if (body?.temporaryPassword) openOneTimePassword(body.temporaryPassword);
+      await loadStaff();
+    } catch {
+      setError("Network error while resetting password.");
+    } finally {
+      setBusyMemberId(null);
     }
-    if (body.temporaryPassword) openOneTimePassword(body.temporaryPassword);
-    await loadStaff();
   }
 
   async function copyTempPassword() {
     if (!revealedPassword) return;
-    await navigator.clipboard.writeText(revealedPassword);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(revealedPassword);
+      setCopied(true);
+    } catch {
+      setError("Could not copy to clipboard. Reveal and copy manually.");
+    }
   }
 
   return (
@@ -259,6 +293,7 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Input
+              aria-label="Search staff"
               placeholder="Search name, email, ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -329,14 +364,20 @@ export function AdminStaffPanel({ currentAdminId }: StaffPanelProps) {
                         </td>
                         <td className="py-3 text-right">
                           <div className="inline-flex gap-2">
-                            <Button type="button" size="sm" variant="outline" onClick={() => void handleResetPassword(member)}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busyMemberId === member.id}
+                              onClick={() => void handleResetPassword(member)}
+                            >
                               Reset password
                             </Button>
                             <Button
                               type="button"
                               size="sm"
                               variant={member.isActive ? "destructive" : "outline"}
-                              disabled={isSelf && member.isActive}
+                              disabled={(isSelf && member.isActive) || busyMemberId === member.id}
                               onClick={() => void handleToggleStatus(member)}
                             >
                               {member.isActive ? "Deactivate" : "Reactivate"}
