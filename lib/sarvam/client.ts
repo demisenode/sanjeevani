@@ -9,6 +9,20 @@ import {
   triageDecisionSchema,
   type TriageDecision,
 } from "@/lib/bedside";
+import {
+  DOC_CLASSIFY_CATEGORIES,
+  DOC_EXTRACT_SCHEMA,
+  QUERY_TRIAGE_CRITERIA,
+  QUERY_URGENCY_LEVELS,
+  isDocAiTerminalStatus,
+  parseDocClassifyResult,
+  parseDocExtractResult,
+  parseQueryTriageResponse,
+  type DocAiJobKind,
+  type DocClassifySuggestion,
+  type DocExtractedField,
+  type QueryTriageSuggestion,
+} from "@/lib/reception-ai";
 import { chunkTextForMayura } from "@/lib/safety-gate";
 import {
   baseMimeType,
@@ -324,4 +338,132 @@ export async function runTriageDecision(
   } catch {
     return null;
   }
+}
+
+export async function triageReceptionQuery(
+  note: string,
+): Promise<QueryTriageSuggestion | null> {
+  const sarvam = getClient();
+  const response = await withSarvamRetry(() =>
+    sarvam.decisions.create({
+      model: "sarvam-prism",
+      state: note,
+      questions: {
+        category: {
+          type: "choice",
+          instructions: "Which hospital reception desk ticket category best matches this note?",
+          criteria: QUERY_TRIAGE_CRITERIA,
+        },
+        refer_clinical: {
+          type: "noul",
+          instructions:
+            "Should this reception note be referred to a doctor or nurse because it involves symptoms, medication, pain, test interpretation, or clinical care?",
+          criteria: {
+            true: "Mentions medical symptoms, medication/dose questions, clinical urgency, or care decisions needing staff review.",
+            false: "Purely administrative, billing, timing, ID/consent document, or logistics question.",
+          },
+        },
+        urgency: {
+          type: "score",
+          instructions: "How urgent is follow-up by reception staff for this ticket?",
+          criteria: [...QUERY_URGENCY_LEVELS],
+        },
+      },
+    }),
+  );
+
+  return parseQueryTriageResponse(response);
+}
+
+export async function startReceptionDocClassify(file: File): Promise<string> {
+  const sarvam = getClient();
+  const response = await withSarvamRetry(() =>
+    sarvam.docAi.classify({
+      file: [file],
+      request: {
+        config: {
+          categories: DOC_CLASSIFY_CATEGORIES,
+          unmatched_behavior: "other",
+        },
+      },
+    }),
+  );
+  if (!response.job_id) {
+    throw new Error("Sarvam DocAI classify did not return a job ID.");
+  }
+  return response.job_id;
+}
+
+export async function startReceptionDocExtract(file: File): Promise<string> {
+  const sarvam = getClient();
+  const response = await withSarvamRetry(() =>
+    sarvam.docAi.extract({
+      file: [file],
+      schema: DOC_EXTRACT_SCHEMA,
+      output_format: "json",
+      mode: "basic",
+      auto_orient: true,
+    }),
+  );
+  if (!response.job_id) {
+    throw new Error("Sarvam DocAI extract did not return a job ID.");
+  }
+  return response.job_id;
+}
+
+export interface DocAiPollResult {
+  status: string;
+  terminal: boolean;
+  classification: DocClassifySuggestion | null;
+  extractedFields: DocExtractedField[];
+  errorMessage: string | null;
+}
+
+export async function pollReceptionDocAiJob(
+  jobId: string,
+  kind: DocAiJobKind,
+): Promise<DocAiPollResult> {
+  const sarvam = getClient();
+  const statusRes = await withSarvamRetry(() => sarvam.docAi.getStatus(jobId));
+  const status = statusRes.status ?? "pending";
+  const terminal = isDocAiTerminalStatus(status);
+
+  if (!terminal) {
+    return {
+      status,
+      terminal: false,
+      classification: null,
+      extractedFields: [],
+      errorMessage: null,
+    };
+  }
+
+  if (status === "failed" || status === "rejected") {
+    return {
+      status,
+      terminal: true,
+      classification: null,
+      extractedFields: [],
+      errorMessage: statusRes.error?.message ?? "Sarvam DocAI could not process this file.",
+    };
+  }
+
+  const results = await withSarvamRetry(() => sarvam.docAi.getResults(jobId));
+  if (kind === "classify") {
+    return {
+      status,
+      terminal: true,
+      classification: parseDocClassifyResult(results),
+      extractedFields: [],
+      errorMessage: null,
+    };
+  }
+
+  return {
+    status,
+    terminal: true,
+    classification: null,
+    extractedFields: parseDocExtractResult(results),
+    errorMessage: null,
+  };
 }
