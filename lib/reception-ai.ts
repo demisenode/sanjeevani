@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "./constants";
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from "./documents";
 import { QUERY_CATEGORIES, type QueryCategory } from "./reception";
 
@@ -307,3 +308,89 @@ export function isDocAiTerminalStatus(status: string): boolean {
 
 export const docAiJobKindSchema = z.enum(["classify", "extract"]);
 export type DocAiJobKind = z.infer<typeof docAiJobKindSchema>;
+
+// ---------------------------------------------------------------------------
+// Reception Dictate (Sarvam Dictate — POST /v2/dictate, distinct from STT)
+// ---------------------------------------------------------------------------
+export const dictateTargetSchema = z.enum(["query", "admission"]);
+export type DictateTarget = z.infer<typeof dictateTargetSchema>;
+
+export const MAX_DICTATE_AUDIO_BYTES = 10_000_000;
+
+export function toDictateLanguageCode(code?: string | null): string {
+  if (!code || code === "auto") return "auto";
+  // Dictate API uses ISO 639-1 `or-IN` for Odia whereas Bulbul/Mayura use `od-IN`.
+  if (code === "od-IN") return "or-IN";
+  return code;
+}
+
+export function fromDictateLanguageCode(code?: string | null): SupportedLanguage | null {
+  if (!code) return null;
+  const normalized = code === "or-IN" ? "od-IN" : code;
+  return (SUPPORTED_LANGUAGES as readonly string[]).includes(normalized)
+    ? (normalized as SupportedLanguage)
+    : null;
+}
+
+export const ADMISSION_DICTATE_OUTPUT_RULES =
+  'Return JSON only: {"full_name": string | null, "age": integer | null, "phone": string | null, "attendant_name": string | null, "attendant_phone": string | null, "language": "hi-IN"|"en-IN"|"bn-IN"|"gu-IN"|"kn-IN"|"ml-IN"|"mr-IN"|"od-IN"|"pa-IN"|"ta-IN"|"te-IN"|null}. Use null for any field not spoken. Never invent details.';
+
+export interface AdmissionDictateDraft {
+  fullName: string | null;
+  age: number | null;
+  phone: string | null;
+  attendantName: string | null;
+  attendantPhone: string | null;
+  language: SupportedLanguage | null;
+}
+
+export function parseAdmissionDictateOutput(output: unknown): AdmissionDictateDraft | null {
+  let obj: unknown = output;
+  if (typeof obj === "string") {
+    const cleaned = obj.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    try {
+      obj = JSON.parse(cleaned);
+    } catch {
+      return null;
+    }
+  }
+  if (!isRecord(obj)) return null;
+
+  const str = (key: string, max: number): string | null => {
+    const v = obj[key];
+    if (typeof v !== "string") return null;
+    const t = v.trim();
+    return t.length > 0 ? t.slice(0, max) : null;
+  };
+
+  let age: number | null = null;
+  const rawAge = obj.age;
+  if (typeof rawAge === "number" && Number.isFinite(rawAge)) {
+    const rounded = Math.round(rawAge);
+    if (rounded >= 0 && rounded <= 130) age = rounded;
+  } else if (typeof rawAge === "string" && /^\d{1,3}$/.test(rawAge.trim())) {
+    const n = Number(rawAge.trim());
+    if (n >= 0 && n <= 130) age = n;
+  }
+
+  const language = fromDictateLanguageCode(typeof obj.language === "string" ? obj.language : null);
+
+  const draft: AdmissionDictateDraft = {
+    fullName: str("full_name", 140),
+    age,
+    phone: str("phone", 30),
+    attendantName: str("attendant_name", 140),
+    attendantPhone: str("attendant_phone", 30),
+    language,
+  };
+
+  const hasAny =
+    draft.fullName !== null ||
+    draft.age !== null ||
+    draft.phone !== null ||
+    draft.attendantName !== null ||
+    draft.attendantPhone !== null ||
+    draft.language !== null;
+
+  return hasAny ? draft : null;
+}

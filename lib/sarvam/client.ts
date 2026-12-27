@@ -11,14 +11,19 @@ import {
   type TriageDecision,
 } from "@/lib/bedside";
 import {
+  ADMISSION_DICTATE_OUTPUT_RULES,
   DOC_CLASSIFY_CATEGORIES,
   DOC_EXTRACT_SCHEMA,
   QUERY_TRIAGE_CRITERIA,
   QUERY_URGENCY_LEVELS,
   isDocAiTerminalStatus,
+  parseAdmissionDictateOutput,
   parseDocClassifyResult,
   parseDocExtractResult,
   parseQueryTriageResponse,
+  toDictateLanguageCode,
+  type AdmissionDictateDraft,
+  type DictateTarget,
   type DocAiJobKind,
   type DocClassifySuggestion,
   type DocExtractedField,
@@ -546,5 +551,51 @@ export async function pollReceptionDocAiJob(
     classification: null,
     extractedFields: parseDocExtractResult(results),
     errorMessage: null,
+  };
+}
+
+export interface DictateReceptionResult {
+  transcript: string;
+  text: string;
+  languageCode: string | null;
+  degraded: boolean;
+  admissionDraft: AdmissionDictateDraft | null;
+}
+
+export async function dictateReceptionAudio(input: {
+  file: File;
+  target: DictateTarget;
+  languageCode?: string | null;
+}): Promise<DictateReceptionResult> {
+  const sarvam = getClient();
+  const rawType = input.file.type;
+  const cleanType = baseMimeType(rawType);
+  const file =
+    cleanType && cleanType !== rawType
+      ? new File([input.file], input.file.name, { type: cleanType })
+      : input.file;
+
+  const lang = toDictateLanguageCode(input.languageCode);
+  const response = await withSarvamRetry(() =>
+    sarvam.dictate.transcribe({
+      file,
+      language_code: lang as "auto",
+      mode: "codemix",
+      style: { preset: "clean" },
+      ...(input.target === "admission"
+        ? { output_rules: ADMISSION_DICTATE_OUTPUT_RULES }
+        : {}),
+    }),
+  );
+
+  return {
+    transcript: (response.transcript ?? "").trim(),
+    text: (response.text ?? "").trim(),
+    languageCode: response.language_code ?? null,
+    degraded: Boolean(response.degraded),
+    admissionDraft:
+      input.target === "admission"
+        ? parseAdmissionDictateOutput(response.output)
+        : null,
   };
 }

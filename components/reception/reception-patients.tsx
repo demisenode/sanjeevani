@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AlertDialog } from "radix-ui";
+import { DictateButton } from "@/components/reception/dictate-button";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import {
   AlertTriangle,
@@ -264,7 +265,53 @@ function AdmissionCreateForm({
             ) : null}
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-brand/20 bg-primary-soft px-3 py-2">
+              <span className="text-xs font-medium text-ink">
+                Speak patient name, age, phone, attendant &amp; language (draft prefill only).
+              </span>
+              <DictateButton
+                target="admission"
+                label="Dictate intake"
+                disabled={submitting}
+                onResult={(res) => {
+                  const draft = res.admissionDraft;
+                  if (!draft) {
+                    toast.error("Could not extract patient fields. Enter them manually.");
+                    return;
+                  }
+                  const filled: string[] = [];
+                  if (draft.fullName) {
+                    setFullName(draft.fullName);
+                    filled.push("name");
+                  }
+                  if (draft.age !== null) {
+                    setAge(String(draft.age));
+                    filled.push("age");
+                  }
+                  if (draft.phone) {
+                    setPhone(draft.phone);
+                    filled.push("phone");
+                  }
+                  if (draft.attendantName) {
+                    setAttendantName(draft.attendantName);
+                    filled.push("attendant");
+                  }
+                  if (draft.attendantPhone) {
+                    setAttendantPhone(draft.attendantPhone);
+                    filled.push("attendant phone");
+                  }
+                  if (draft.language) {
+                    setLanguage(draft.language);
+                    filled.push("language");
+                  }
+                  toast.success(
+                    `Prefilled ${filled.join(", ")} (draft). Review every field before admitting.`,
+                  );
+                }}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="admit-full-name">Full name</Label>
               <Input
@@ -311,6 +358,7 @@ function AdmissionCreateForm({
                 value={attendantPhone}
                 onChange={(event) => setAttendantPhone(event.target.value)}
               />
+            </div>
             </div>
           </div>
         )}
