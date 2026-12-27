@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   checkPatientNameMatch,
+  fromDictateLanguageCode,
   isDocAiTerminalStatus,
   maskIdNumber,
+  parseAdmissionDictateOutput,
   parseDocClassifyResult,
   parseDocExtractResult,
   parseQueryTriageResponse,
   safeSarvamErrorSummary,
+  toDictateLanguageCode,
   urgencyLabelFromScore,
 } from "../lib/reception-ai";
 
@@ -177,5 +180,49 @@ test("safeSarvamErrorSummary strips extra fields and keeps status/message", () =
   assert.deepEqual(summary, {
     statusCode: 422,
     message: "Invalid state payload",
+  });
+});
+
+test("toDictateLanguageCode and fromDictateLanguageCode map Odia correctly", () => {
+  assert.equal(toDictateLanguageCode("od-IN"), "or-IN");
+  assert.equal(toDictateLanguageCode("hi-IN"), "hi-IN");
+  assert.equal(toDictateLanguageCode(null), "auto");
+  assert.equal(fromDictateLanguageCode("or-IN"), "od-IN");
+  assert.equal(fromDictateLanguageCode("ta-IN"), "ta-IN");
+  assert.equal(fromDictateLanguageCode("xx-ZZ"), null);
+});
+
+test("parseAdmissionDictateOutput parses JSON string and validates bounds", () => {
+  const parsed = parseAdmissionDictateOutput(
+    '```json\n{"full_name":"Asha Devi","age":58,"phone":"9876543210","attendant_name":"Ramesh","attendant_phone":null,"language":"or-IN"}\n```',
+  );
+  assert.deepEqual(parsed, {
+    fullName: "Asha Devi",
+    age: 58,
+    phone: "9876543210",
+    attendantName: "Ramesh",
+    attendantPhone: null,
+    language: "od-IN",
+  });
+});
+
+test("parseAdmissionDictateOutput drops out-of-range age and empty objects", () => {
+  assert.equal(parseAdmissionDictateOutput({ full_name: null, age: 250 }), null);
+  assert.equal(parseAdmissionDictateOutput("not json"), null);
+});
+
+test("parseAdmissionDictateOutput unwraps live DictateOutput { text, degraded, usage }", () => {
+  const parsed = parseAdmissionDictateOutput({
+    degraded: null,
+    text: '{"full_name":"Asha Devi","age":58,"phone":"9876543210","attendant_name":"Ramesh","attendant_phone":"9123456780","language":"hi-IN"}',
+    usage: {},
+  });
+  assert.deepEqual(parsed, {
+    fullName: "Asha Devi",
+    age: 58,
+    phone: "9876543210",
+    attendantName: "Ramesh",
+    attendantPhone: "9123456780",
+    language: "hi-IN",
   });
 });

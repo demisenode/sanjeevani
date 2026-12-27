@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2, Loader2, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
+import { DictateButton } from "@/components/reception/dictate-button";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -401,7 +402,29 @@ export function ReceptionQueries({
               </div>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="query-note">Note</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="query-note">Note</Label>
+                <DictateButton
+                  target="query"
+                  label="Dictate note"
+                  disabled={creating || triaging}
+                  onResult={(res) => {
+                    const spoken = (res.text || res.transcript).trim();
+                    if (!spoken) {
+                      toast.error("No speech detected. Type the note manually.");
+                      return;
+                    }
+                    setNote((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+                    setTriageSuggestion(null);
+                    setTriageError(null);
+                    if (res.degraded) {
+                      toast.info("Inserted raw transcript (cleanup skipped). Review before saving.");
+                    } else {
+                      toast.success("Voice note added (draft). Review before saving.");
+                    }
+                  }}
+                />
+              </div>
               <Textarea
                 id="query-note"
                 rows={3}
