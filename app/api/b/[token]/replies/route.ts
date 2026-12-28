@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { resolveActiveBedsideLink } from "@/lib/bedside";
 import { BEDSIDE_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/constants";
 import { loadFamilyGuides } from "@/lib/family-guides";
+import { bedsideRepliesCacheKey, cacheGet, cacheSet } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const REPLIES_CACHE_TTL_SECONDS = 10;
 
 export async function GET(
   _request: Request,
@@ -19,6 +22,11 @@ export async function GET(
     );
   }
   const { tokenHash, link } = linkResult;
+  const cacheKey = bedsideRepliesCacheKey(tokenHash);
+  const cached = await cacheGet<{ questions: unknown[]; guides: unknown }>(cacheKey);
+  if (cached) {
+    return NextResponse.json(cached);
+  }
 
   const [{ data: rows, error }, guides] = await Promise.all([
     admin
@@ -62,5 +70,7 @@ export async function GET(
     }),
   );
 
-  return NextResponse.json({ questions, guides });
+  const payload = { questions, guides };
+  await cacheSet(cacheKey, payload, REPLIES_CACHE_TTL_SECONDS);
+  return NextResponse.json(payload);
 }

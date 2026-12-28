@@ -54,6 +54,42 @@ export async function cacheDel(...keys: string[]): Promise<void> {
   }
 }
 
+export async function cacheMGet<T>(keys: string[]): Promise<(T | null)[]> {
+  if (keys.length === 0) return [];
+  const client = getRedisClient();
+  if (!client) return keys.map(() => null);
+  try {
+    const values = await client.mget<T[]>(...keys);
+    return values.map((v) => v ?? null);
+  } catch (err) {
+    console.warn("[redis] cacheMGet failed:", err instanceof Error ? err.name : "unknown");
+    return keys.map(() => null);
+  }
+}
+
+export async function cacheMSet<T>(
+  entries: ReadonlyArray<{ key: string; value: T }>,
+  ttlSeconds: number,
+): Promise<void> {
+  if (entries.length === 0) return;
+  const client = getRedisClient();
+  if (!client) return;
+  const ex = Math.max(1, Math.trunc(ttlSeconds));
+  try {
+    const pipeline = client.pipeline();
+    for (const entry of entries) {
+      pipeline.set(entry.key, entry.value, { ex });
+    }
+    await pipeline.exec();
+  } catch (err) {
+    console.warn("[redis] cacheMSet failed:", err instanceof Error ? err.name : "unknown");
+  }
+}
+
+export function bedsideRepliesCacheKey(tokenHash: string): string {
+  return `sanjeevani:bedside:replies:v1:${tokenHash}`;
+}
+
 export interface RateLimitResult {
   allowed: boolean;
   count: number;

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Loader2, MessageSquare, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
 import { DictateButton } from "@/components/reception/dictate-button";
 import { SectionTabs } from "@/components/section-tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -650,7 +651,24 @@ export function ReceptionQueries({
         ) : null}
       </div>
 
-      {filtered.length === 0 ? (
+      {semanticLoading ? (
+        <ul className="space-y-3" aria-busy="true" aria-label="Searching queries">
+          {[0, 1, 2].map((i) => (
+            <li key={i}>
+              <Card>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex gap-2">
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                  </div>
+                  <Skeleton className="h-5 w-4/5 rounded-[8px]" />
+                  <Skeleton className="h-3.5 w-2/5 rounded-[8px]" />
+                </CardContent>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
             No front-desk queries match.

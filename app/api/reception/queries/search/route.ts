@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJsonBody, requireStaffRole, safeRpcErrorResponse } from "@/lib/api";
-import { cacheGet, cacheSet } from "@/lib/redis";
+import { cacheGet, cacheMGet, cacheMSet, cacheSet } from "@/lib/redis";
 import {
   SARVAM_EMBED_DOCUMENT_PREFIX,
   SARVAM_EMBED_QUERY_PREFIX,
@@ -63,13 +63,10 @@ export async function POST(request: Request) {
       await cacheSet(queryKey, queryVector, 600);
     }
 
-    const docVectors: (number[] | null)[] = await Promise.all(
-      candidates.map((row) =>
-        cacheGet<number[]>(
-          embedCacheKey(`${SARVAM_EMBED_DOCUMENT_PREFIX}${row.category}: ${row.note}`),
-        ),
-      ),
+    const docKeys = candidates.map((row) =>
+      embedCacheKey(`${SARVAM_EMBED_DOCUMENT_PREFIX}${row.category}: ${row.note}`),
     );
+    const docVectors: (number[] | null)[] = await cacheMGet<number[]>(docKeys);
 
     const missingIndices: number[] = [];
     const missingTexts: string[] = [];
@@ -84,20 +81,14 @@ export async function POST(request: Request) {
 
     if (missingTexts.length > 0) {
       const fresh = await createEmbeddings(missingTexts);
-      await Promise.all(
-        missingIndices.map(async (origIdx, i) => {
-          const vec = fresh[i];
-          if (!vec) return;
-          docVectors[origIdx] = vec;
-          await cacheSet(
-            embedCacheKey(
-              `${SARVAM_EMBED_DOCUMENT_PREFIX}${candidates[origIdx]!.category}: ${candidates[origIdx]!.note}`,
-            ),
-            vec,
-            3600,
-          );
-        }),
-      );
+      const toCache: { key: string; value: number[] }[] = [];
+      missingIndices.forEach((origIdx, i) => {
+        const vec = fresh[i];
+        if (!vec) return;
+        docVectors[origIdx] = vec;
+        toCache.push({ key: docKeys[origIdx]!, value: vec });
+      });
+      await cacheMSet(toCache, 3600);
     }
 
     const validCandidates: typeof candidates = [];
