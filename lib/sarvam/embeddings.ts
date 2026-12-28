@@ -4,7 +4,9 @@ import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 import { withAiTelemetry } from "@/lib/sarvam/telemetry";
 
-export const SARVAM_EMBEDDINGS_MODEL = "embedding-gemma-2";
+export const SARVAM_EMBEDDINGS_MODEL = "embeddinggemma-2";
+export const SARVAM_EMBED_QUERY_PREFIX = "task: search result | query: ";
+export const SARVAM_EMBED_DOCUMENT_PREFIX = "title: none | text: ";
 const SARVAM_EMBEDDINGS_URL = "https://api.sarvam.ai/v2/embeddings";
 
 const embeddingResponseSchema = z.object({
