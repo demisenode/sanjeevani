@@ -236,7 +236,7 @@
     position: fixed;
     inset-inline: 0;
     bottom: 0;
-    height: 112px;
+    height: calc(var(--dock-height) + 40px + env(safe-area-inset-bottom, 0px));
     z-index: 35;
     pointer-events: none;
     background: linear-gradient(
