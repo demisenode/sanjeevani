@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertDialog } from "radix-ui";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { CheckCircle2, Copy, ExternalLink, Loader2, Mail, QrCode, ShieldOff } from "lucide-react";
+import { AudioLines, CheckCircle2, Copy, ExternalLink, Loader2, Mail, MessageCircle, QrCode, ShieldOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ export function QrBedsidePanel({
   const [url, setUrl] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(initialExpiresAt);
   const [copied, setCopied] = useState(false);
+  const [copiedCheckIn, setCopiedCheckIn] = useState(false);
   const [emailTo, setEmailTo] = useState("");
   const [emailing, setEmailing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -107,6 +108,35 @@ export function QrBedsidePanel({
       toast.error(msg);
     } finally {
       setRevoking(false);
+    }
+  }
+
+  const checkInUrl = (() => {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      parsed.searchParams.set("call", "1");
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  })();
+
+  const whatsappCheckInUrl = checkInUrl
+    ? `https://wa.me/?text=${encodeURIComponent(
+        `Sanjeevani bedside check-in for Bed ${bedNumber}. Tap to hear approved care instructions or ask a question: ${checkInUrl}`,
+      )}`
+    : null;
+
+  async function copyCheckInUrl() {
+    if (!checkInUrl) return;
+    try {
+      await navigator.clipboard.writeText(checkInUrl);
+      setCopiedCheckIn(true);
+      toast.success("Voice check-in link (?call=1) copied.");
+      setTimeout(() => setCopiedCheckIn(false), 1800);
+    } catch {
+      toast.error("Could not copy check-in link.");
     }
   }
 
@@ -361,6 +391,39 @@ export function QrBedsidePanel({
                   </a>
                 </Button>
               </div>
+              {checkInUrl ? (
+                <div className="space-y-1.5 rounded-[12px] border border-primary/25 bg-primary-soft/60 p-3">
+                  <p className="text-xs font-semibold text-ink">
+                    Active-stay voice check-in (omits name, diagnosis, UHID)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copyCheckInUrl()}
+                      className="min-h-10 bg-surface"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      {copiedCheckIn ? "Copied!" : "Copy check-in"}
+                    </Button>
+                    {whatsappCheckInUrl ? (
+                      <Button asChild variant="outline" size="sm" className="min-h-10 bg-surface">
+                        <a href={whatsappCheckInUrl} target="_blank" rel="noreferrer">
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          WhatsApp check-in
+                        </a>
+                      </Button>
+                    ) : null}
+                    <Button asChild size="sm" className="min-h-10">
+                      <a href={checkInUrl} target="_blank" rel="noreferrer">
+                        <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open voice check-in
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
