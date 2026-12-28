@@ -8,12 +8,10 @@ import {
   Activity,
   AlertOctagon,
   AlertTriangle,
-  ArrowLeft,
   Ban,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
+  LayoutGrid,
   MessageSquare,
   PauseCircle,
   Pill,
@@ -22,6 +20,10 @@ import {
   WifiOff,
 } from "lucide-react";
 import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
+import {
+  FloatingBedDock,
+  type DockBedItem,
+} from "@/components/doctor/floating-bed-dock";
 import { Medallion } from "@/components/medallion";
 import { PRANA_EASE_OUT } from "@/components/motion-provider";
 import {
@@ -89,6 +91,39 @@ interface NurseWorkspaceProps {
   questions: InboxQuestion[];
   activeDrugNamesByAdmission?: Record<string, string[]>;
   documentsByAdmission?: Record<string, PatientDocumentRow[]>;
+}
+
+const HAND_STORAGE_KEY = "sanjeevani:dock-hand";
+const handListeners = new Set<() => void>();
+
+function subscribeHandPreference(listener: () => void) {
+  handListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    handListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function getHandSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(HAND_STORAGE_KEY) === "left";
+  } catch {
+    return false;
+  }
+}
+
+function getHandServerSnapshot(): boolean {
+  return false;
+}
+
+function setHandPreference(left: boolean) {
+  try {
+    window.localStorage.setItem(HAND_STORAGE_KEY, left ? "left" : "right");
+  } catch {
+    // Ignore storage access errors in private mode.
+  }
+  for (const cb of handListeners) cb();
 }
 
 const NURSE_REALTIME_TABLES = [
@@ -406,6 +441,11 @@ export function NurseWorkspace({
   const [section, setSection] = useState<"doses" | "notes" | "questions" | "clearance">("doses");
   const [vitalsSheetOpen, setVitalsSheetOpen] = useState(false);
   const [inboxSheetOpen, setInboxSheetOpen] = useState(false);
+  const leftHand = useSyncExternalStore(
+    subscribeHandPreference,
+    getHandSnapshot,
+    getHandServerSnapshot,
+  );
 
   const swipeCardRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
@@ -417,6 +457,7 @@ export function NurseWorkspace({
     lock: "x" | "y" | null;
   }>({ pointerId: null, startX: 0, startY: 0, dx: 0, startTime: 0, lock: null });
 
+  const nowMs = useNowTick();
   const focusedIndex = useMemo(
     () => (focusedPatientId ? patients.findIndex((p) => p.id === focusedPatientId) : -1),
     [focusedPatientId, patients],
@@ -459,6 +500,51 @@ export function NurseWorkspace({
   const totalOpenQuestions = useMemo(
     () => questions.filter((q) => q.status === "open").length,
     [questions],
+  );
+  const hasUrgentQuestion = useMemo(
+    () => questions.some((q) => q.status === "open" && q.urgent),
+    [questions],
+  );
+
+  const dockBeds = useMemo<DockBedItem[]>(
+    () =>
+      patients.map((p) => {
+        const patientDoses = dosesByPatient.get(p.id) ?? [];
+        const dueCount = patientDoses.filter((d) => d.status === "due").length;
+        const overdueCount =
+          nowMs === 0
+            ? 0
+            : patientDoses.filter((d) => isDoseOverdue(d.status, d.due_at, nowMs)).length;
+        const urgentQuestions = questionCountsByPatient.urgent.get(p.id) ?? 0;
+        const hasAllergy = (p.allergies?.length ?? 0) > 0;
+        const statusTone: DockBedItem["statusTone"] =
+          overdueCount > 0 || urgentQuestions > 0
+            ? "danger"
+            : dueCount > 0
+              ? "warn"
+              : "success";
+        const statusLabel =
+          overdueCount > 0
+            ? `${overdueCount} overdue`
+            : urgentQuestions > 0
+              ? `${urgentQuestions} urgent question`
+              : dueCount > 0
+                ? `${dueCount} due`
+                : hasAllergy
+                  ? "recorded allergy"
+                  : "clear";
+
+        return {
+          id: p.id,
+          bedNumber: p.bed_number,
+          shortName: p.full_name.trim().split(/\s+/)[0] ?? p.full_name,
+          hasAllergy,
+          activeOrderCount: dueCount,
+          statusTone,
+          statusLabel,
+        };
+      }),
+    [dosesByPatient, nowMs, patients, questionCountsByPatient.urgent],
   );
 
   const selectedDoses = useMemo(
@@ -592,7 +678,7 @@ export function NurseWorkspace({
   }
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="space-y-5 pb-[var(--dock-clearance)]">
       {/* Top status bar */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -623,6 +709,19 @@ export function NurseWorkspace({
               Connecting sync...
             </Badge>
           )}
+          <button
+            type="button"
+            aria-pressed={leftHand}
+            onClick={() => setHandPreference(!leftHand)}
+            className={cn(
+              "pressable inline-flex min-h-[40px] items-center rounded-full border px-3.5 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              leftHand
+                ? "border-primary bg-primary-soft text-brand"
+                : "prana-hover-surface border-border bg-surface text-ink",
+            )}
+          >
+            {leftHand ? "Thumb: Left" : "Thumb: Right"}
+          </button>
         </div>
       </div>
 
@@ -645,52 +744,13 @@ export function NurseWorkspace({
             ))}
           </section>
 
-          <NurseQuestionsInbox questions={questions} />
+          <div id="nurse-questions-inbox">
+            <NurseQuestionsInbox questions={questions} />
+          </div>
         </div>
       ) : (
         /* Single-patient Focus View */
         <div className="space-y-5">
-          {/* Focus navigation strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={backToWard}
-              className="min-h-11 bg-surface"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Ward ({patients.length})
-            </Button>
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  openBed(patients[(focusedIndex - 1 + patients.length) % patients.length].id)
-                }
-                aria-label="Previous bed"
-                className="min-h-11 bg-surface px-3 font-mono"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                {patients[(focusedIndex - 1 + patients.length) % patients.length].bed_number}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => openBed(patients[(focusedIndex + 1) % patients.length].id)}
-                aria-label="Next bed"
-                className="min-h-11 bg-surface px-3 font-mono"
-              >
-                {patients[(focusedIndex + 1) % patients.length].bed_number}
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-
           {/* Mobile / portrait tablet (<=1024px) sheet triggers */}
           <div className="flex flex-wrap gap-2 lg:hidden">
             <Button
@@ -713,8 +773,9 @@ export function NurseWorkspace({
             </Button>
           </div>
 
-          <SectionTabs
-            ariaLabel="Nurse bed sections"
+          <div id="nurse-section-tabs">
+            <SectionTabs
+              ariaLabel="Nurse bed sections"
             value={section}
             onValueChange={setSection}
             items={[
@@ -744,6 +805,7 @@ export function NurseWorkspace({
               },
             ]}
           />
+          </div>
 
           {section === "doses" ? (
           <Card className={cn(focusedPatient.allergies.length > 0 && "paper-card-urgent")}>
@@ -980,6 +1042,96 @@ export function NurseWorkspace({
           ) : null}
         </div>
       )}
+
+      <FloatingBedDock
+        beds={dockBeds}
+        activeBedId={focusedPatient?.id ?? ""}
+        leftHand={leftHand}
+        ariaLabel="Ward overview, bed switcher, and nurse quick actions"
+        layoutId="nurse-active-bed-pill"
+        leadingSlot={
+          <Button
+            type="button"
+            variant={focusedPatient ? "outline" : "default"}
+            onClick={backToWard}
+            aria-label="Ward overview"
+            aria-current={!focusedPatient ? "true" : undefined}
+            className={cn(
+              "h-[46px] w-[46px] shrink-0 px-0 text-sm font-bold sm:w-auto sm:px-3.5",
+              focusedPatient && "border-border bg-surface text-ink",
+            )}
+          >
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Ward</span>
+          </Button>
+        }
+        actionsSlot={
+          <>
+            {focusedPatient ? (
+              <Button
+                type="button"
+                variant={section === "notes" ? "default" : "outline"}
+                onClick={() => {
+                  setSection("notes");
+                  document
+                    .getElementById("nurse-section-tabs")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className={cn(
+                  "min-h-[50px] flex-1 px-4 text-sm font-bold md:flex-none",
+                  section !== "notes" && "border-border bg-surface text-ink",
+                )}
+              >
+                <Activity className="h-[18px] w-[18px]" aria-hidden="true" />
+                <span>Vitals</span>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant={
+                focusedPatient && section === "questions"
+                  ? "default"
+                  : hasUrgentQuestion
+                    ? "destructive"
+                    : "outline"
+              }
+              onClick={() => {
+                if (focusedPatient) {
+                  setSection("questions");
+                  document
+                    .getElementById("nurse-section-tabs")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                } else {
+                  document
+                    .getElementById("nurse-questions-inbox")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+              }}
+              className={cn(
+                "min-h-[50px] flex-1 px-4 text-sm font-bold tabular-nums md:flex-none",
+                !(focusedPatient && section === "questions") &&
+                  !hasUrgentQuestion &&
+                  "border-border bg-surface text-ink",
+              )}
+            >
+              <MessageSquare className="h-[18px] w-[18px]" aria-hidden="true" />
+              <span>Questions ({totalOpenQuestions})</span>
+            </Button>
+          </>
+        }
+        onSelectBed={openBed}
+        onPrevBed={() => {
+          const targetIdx =
+            focusedIndex >= 0
+              ? (focusedIndex - 1 + patients.length) % patients.length
+              : patients.length - 1;
+          openBed(patients[targetIdx].id);
+        }}
+        onNextBed={() => {
+          const targetIdx = focusedIndex >= 0 ? (focusedIndex + 1) % patients.length : 0;
+          openBed(patients[targetIdx].id);
+        }}
+      />
     </div>
   );
 }
