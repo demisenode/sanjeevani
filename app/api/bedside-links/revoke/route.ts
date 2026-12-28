@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseJsonBody, requireStaffRole } from "@/lib/api";
 import { revokeBedsideLinkSchema } from "@/lib/bedside";
+import { bedsideRepliesCacheKey, cacheDel } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
@@ -14,11 +15,12 @@ export async function POST(request: Request) {
   if (parsed.error) return parsed.error;
 
   const admin = createSupabaseAdminClient();
-  const { error } = await admin
+  const { data: revoked, error } = await admin
     .from("bedside_links")
     .update({ revoked_at: new Date().toISOString() })
     .eq("admission_id", parsed.data.admissionId)
-    .is("revoked_at", null);
+    .is("revoked_at", null)
+    .select("token_hash");
 
   if (error) {
     console.error("[api/bedside-links/revoke] update failed:", error);
@@ -26,6 +28,10 @@ export async function POST(request: Request) {
       { error: "Failed to revoke bedside link." },
       { status: 500 },
     );
+  }
+
+  if (revoked && revoked.length > 0) {
+    await cacheDel(...revoked.map((row) => bedsideRepliesCacheKey(row.token_hash)));
   }
 
   return NextResponse.json({ ok: true });

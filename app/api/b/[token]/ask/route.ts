@@ -19,7 +19,7 @@ import {
 } from "@/lib/sarvam/client";
 import { getOrCreateTtsSignedUrl } from "@/lib/sarvam/tts-cache";
 import { MAX_AUDIO_BYTES, buildKeyterms, isAllowedAudioMime } from "@/lib/sarvam/order-extract";
-import { checkRateLimit } from "@/lib/redis";
+import { bedsideRepliesCacheKey, cacheDel, checkRateLimit } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const askTextSchema = z.object({
@@ -241,6 +241,7 @@ export async function POST(
         .select("id")
         .single();
 
+      await cacheDel(bedsideRepliesCacheKey(tokenHash));
       return NextResponse.json({
         kind: "escalated",
         urgent,
@@ -265,6 +266,7 @@ export async function POST(
     .select("id")
     .single();
 
+  await cacheDel(bedsideRepliesCacheKey(tokenHash));
   return NextResponse.json({
     kind: "escalated",
     urgent: false,
