@@ -19,6 +19,7 @@ function firstRelated<T>(value: T | T[] | null | undefined): T | null {
 export default async function NursePage() {
   const session = await getStaffSession();
   if (!session) redirect("/login");
+  if (session.mustResetPassword) redirect("/reset-password");
   if (session.role !== "nurse") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();

@@ -52,24 +52,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Enforce forced password reset before accessing role workspaces.
-  if (hasUser && requiredRole && pathname !== "/reset-password") {
-    const userId = claimsData!.claims!.sub as string;
-    const { data: profile } = await supabase
-      .from("staff_profiles")
-      .select("must_reset_password")
-      .eq("id", userId)
-      .maybeSingle();
-    if (profile?.must_reset_password === true) {
-      const resetUrl = request.nextUrl.clone();
-      resetUrl.pathname = "/reset-password";
-      resetUrl.search = "";
-      return NextResponse.redirect(resetUrl);
-    }
-  }
-
-  // Staff pages and "/" verify full profile + role via getStaffSession().
-  // Only check my_role here when a signed-in user hits /login directly.
+  // Staff pages and layouts verify full profile, role, and must_reset_password
+  // via cached getStaffSession(). Only check my_role here when a signed-in user hits /login.
   if (hasUser && pathname === "/login") {
     const { data: roleData } = await supabase.rpc("my_role");
     const role = isUserRole(roleData) ? roleData : null;
