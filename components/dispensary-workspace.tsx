@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
   AlertOctagon,
+  Ban,
   CheckCircle2,
   Clock,
   Pill,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { Medallion } from "@/components/medallion";
 import { PRANA_EASE_OUT } from "@/components/motion-provider";
+import { SectionTabs } from "@/components/section-tabs";
 import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +55,7 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
   );
 
   const [query, setQuery] = useState("");
+  const [section, setSection] = useState<"pending" | "dispensed" | "stopped">("pending");
   const [collectors, setCollectors] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +80,12 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
   );
 
   const dispensedOrders = useMemo(
-    () => orders.filter((o) => o.status === "dispensed" && matchesQuery(o)).slice(0, 12),
+    () => orders.filter((o) => o.status === "dispensed" && matchesQuery(o)).slice(0, 24),
+    [orders, matchesQuery],
+  );
+
+  const stoppedOrders = useMemo(
+    () => orders.filter((o) => o.status === "stopped" && matchesQuery(o)).slice(0, 24),
     [orders, matchesQuery],
   );
 
@@ -195,6 +203,34 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
         </Alert>
       ) : null}
 
+      <SectionTabs
+        ariaLabel="Dispensary sections"
+        value={section}
+        onValueChange={setSection}
+        items={[
+          {
+            value: "pending",
+            label: "Pending",
+            icon: Clock,
+            count: pendingOrders.length,
+            alert: pendingOrders.some((o) => o.allergies.length > 0),
+          },
+          {
+            value: "dispensed",
+            label: "Dispensed",
+            icon: Pill,
+            count: dispensedOrders.length,
+          },
+          {
+            value: "stopped",
+            label: "Stopped",
+            icon: Ban,
+            count: stoppedOrders.length,
+          },
+        ]}
+      />
+
+      {section === "pending" ? (
       <Card>
         <CardHeader>
           <CardTitle>Pending prescriptions</CardTitle>
@@ -303,7 +339,9 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {section === "dispensed" ? (
       <Card>
         <CardHeader>
           <CardTitle>Recently dispensed</CardTitle>
@@ -341,6 +379,46 @@ export function DispensaryWorkspace({ orders }: DispensaryWorkspaceProps) {
           )}
         </CardContent>
       </Card>
+      ) : null}
+
+      {section === "stopped" ? (
+      <Card>
+        <CardHeader>
+          <CardTitle>Stopped orders</CardTitle>
+          <CardDescription>Orders stopped by a doctor — do not dispense.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {stoppedOrders.length > 0 ? (
+            <ul className="space-y-2.5">
+              {stoppedOrders.map((order) => (
+                <li
+                  key={order.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border-soft bg-canvas px-4 py-3"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Medallion label={order.bed_number} tone="overdue" className="h-10 min-w-[50px] text-sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold [overflow-wrap:anywhere] text-ink">
+                        {order.drug_name} {order.dose}
+                      </p>
+                      <p className="font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground tabular-nums">
+                        UHID {order.uhid} · {order.route} · {formatFoodTiming(order.food)}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="overdue" className="shrink-0">
+                    <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    Stopped
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No stopped orders.</p>
+          )}
+        </CardContent>
+      </Card>
+      ) : null}
     </div>
   );
 }

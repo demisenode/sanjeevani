@@ -9,7 +9,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  FileText,
+  Pill,
+  QrCode,
   Radio,
+  ShieldCheck,
 } from "lucide-react";
 import { ActiveOrdersList } from "@/components/doctor/active-orders-list";
 import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
@@ -27,6 +31,7 @@ import {
   type PatientDocumentRow,
 } from "@/components/patient-documents-panel";
 import { QrBedsidePanel } from "@/components/qr-bedside-panel";
+import { SectionTabs } from "@/components/section-tabs";
 import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -158,6 +163,7 @@ export function DoctorWorkspace({
   );
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>(patients[0]?.id ?? "");
+  const [section, setSection] = useState<"orders" | "safety" | "clearance" | "documents">("orders");
   const [draftsByBed, setDraftsByBed] = useState<Record<string, OrderDraftState>>({});
   const [serverWarningsByBed, setServerWarningsByBed] = useState<
     Record<string, OrderWarning[] | null>
@@ -562,7 +568,7 @@ export function DoctorWorkspace({
         </Alert>
       ) : null}
 
-      {/* 1. Swipeable Patient Header + Detailed Medication Order Card */}
+      {/* 1. Swipeable Patient Header */}
       <section
         ref={swipeCardRef}
         onPointerDown={handlePointerDown}
@@ -606,136 +612,177 @@ export function DoctorWorkspace({
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
+      </section>
 
-        <div className="my-5 h-px bg-border-soft" />
+      <SectionTabs
+        ariaLabel="Doctor workspace sections"
+        value={section}
+        onValueChange={setSection}
+        items={[
+          {
+            value: "orders",
+            label: "Orders",
+            icon: Pill,
+            count: activeOrders.length,
+          },
+          {
+            value: "safety",
+            label: "Safety & QR",
+            icon: QrCode,
+            count: selectedStaleLanguages.length > 0 ? selectedStaleLanguages.length : undefined,
+            alert: selectedStaleLanguages.length > 0,
+          },
+          {
+            value: "clearance",
+            label: "Clearance & Discharge",
+            icon: ShieldCheck,
+          },
+          {
+            value: "documents",
+            label: "Documents",
+            icon: FileText,
+            count: (documentsByAdmission[selectedPatient.id] ?? []).length,
+          },
+        ]}
+      />
 
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2
-              id="order-card-heading"
-              className="font-display text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl"
-            >
-              1. Medication order details
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Speak by voice or tap presets below. Every time uses 24-hour IST.
-            </p>
-          </div>
+      {section === "orders" ? (
+        <div className="space-y-5">
+          <section className={cn("paper-card p-5 sm:p-6", hasAllergy && "paper-card-urgent")}>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2
+                  id="order-card-heading"
+                  className="font-display text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl"
+                >
+                  Medication order details
+                </h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Speak by voice or tap presets below. Every time uses 24-hour IST.
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <VoiceOrderDictation
+                key={selectedPatient.id}
+                admissionId={selectedPatient.id}
+                bedNumber={selectedPatient.bed_number}
+                patientName={selectedPatient.full_name}
+                open={voiceSheetOpen}
+                onOpenChange={setVoiceSheetOpen}
+                onDraftReady={applyVoiceDraft}
+                disabled={Boolean(orderLockedReason)}
+              />
+            </div>
+
+            {draftNotice ? (
+              <Alert className="mb-4 border-warn-border bg-warn-bg text-warn-ink">
+                <AlertTriangle className="h-5 w-5 text-warn-ink" aria-hidden="true" />
+                <AlertTitle className="font-bold text-warn-ink">
+                  Draft — confirm before saving
+                </AlertTitle>
+                <AlertDescription className="mt-1 space-y-1 text-sm text-warn-ink">
+                  <p>
+                    Review every extracted field below before saving.
+                    {draftNotice.appliedPreset
+                      ? ` Default ${draftNotice.appliedPreset} clock times were filled from the code table — confirm they match your intent.`
+                      : ""}
+                  </p>
+                  {draftNotice.unclear.length > 0 ? (
+                    <ul className="list-disc pl-5">
+                      {draftNotice.unclear.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <OrderDraftForm
+              bedNumber={selectedPatient.bed_number}
+              patientName={selectedPatient.full_name}
+              draft={currentDraft}
+              warnings={visibleWarnings}
+              fieldErrors={fieldErrors}
+              formError={formError}
+              formSuccess={formSuccess}
+              submitting={submitting}
+              lockedReason={orderLockedReason}
+              onChange={updateDraft}
+              onSubmit={() => void submitOrder()}
+            />
+          </section>
+
+          <ActiveOrdersList
+            bedNumber={selectedPatient.bed_number}
+            orders={patientOrders}
+            activeCount={activeOrders.length}
+            stoppingId={stoppingId}
+            stopDialogOrderId={stopDialogOrderId}
+            onStopDialogChange={setStopDialogOrderId}
+            onConfirmStop={(id, label) => void handleStopOrder(id, label)}
+          />
         </div>
+      ) : null}
 
-        <div className="mb-4">
-          <VoiceOrderDictation
-            key={selectedPatient.id}
+      {section === "clearance" ? (
+        <div className="space-y-5">
+          <ClinicalClearancePanel
+            key={`clearance-${selectedPatient.id}`}
             admissionId={selectedPatient.id}
             bedNumber={selectedPatient.bed_number}
             patientName={selectedPatient.full_name}
-            open={voiceSheetOpen}
-            onOpenChange={setVoiceSheetOpen}
-            onDraftReady={applyVoiceDraft}
-            disabled={Boolean(orderLockedReason)}
+            allergies={selectedPatient.allergies}
+            admittingDiagnosis={selectedPatient.admitting_diagnosis}
+            clinicallyClearedAt={selectedPatient.clinically_cleared_at}
+            activeDrugNames={activeOrders.map((order) => order.drug_name)}
+          />
+
+          <DischargeReadyPanel
+            key={`ready-${selectedPatient.id}`}
+            admissionId={selectedPatient.id}
+            bedNumber={selectedPatient.bed_number}
+            clinicallyClearedAt={selectedPatient.clinically_cleared_at}
+            dischargeReadyAt={selectedPatient.discharge_ready_at}
+            activeOrderCount={activeOrders.length}
+            withdrawReason={selectedPatient.withdraw_reason}
           />
         </div>
+      ) : null}
 
-        {draftNotice ? (
-          <Alert className="mb-4 border-warn-border bg-warn-bg text-warn-ink">
-            <AlertTriangle className="h-5 w-5 text-warn-ink" aria-hidden="true" />
-            <AlertTitle className="font-bold text-warn-ink">
-              Draft — confirm before saving
-            </AlertTitle>
-            <AlertDescription className="mt-1 space-y-1 text-sm text-warn-ink">
-              <p>
-                Review every extracted field below before saving.
-                {draftNotice.appliedPreset
-                  ? ` Default ${draftNotice.appliedPreset} clock times were filled from the code table — confirm they match your intent.`
-                  : ""}
-              </p>
-              {draftNotice.unclear.length > 0 ? (
-                <ul className="list-disc pl-5">
-                  {draftNotice.unclear.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      {section === "safety" ? (
+        <div className="space-y-5">
+          <InstructionBuilder
+            key={`builder-${selectedPatient.id}`}
+            admissionId={selectedPatient.id}
+            bedNumber={selectedPatient.bed_number}
+            preferredLanguage={selectedPatient.language}
+            activeOrderCount={activeOrders.length}
+            demoMode={demoMode}
+            lockedReason={guideLockedReason}
+          />
 
-        <OrderDraftForm
+          <div id="bottom-qr-card">
+            <QrBedsidePanel
+              key={`qr-${selectedPatient.id}`}
+              admissionId={selectedPatient.id}
+              bedNumber={selectedPatient.bed_number}
+              initialExpiresAt={activeLinks[selectedPatient.id] ?? null}
+              lockedReason={guideLockedReason}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {section === "documents" ? (
+        <PatientDocumentsPanel
+          key={`docs-${selectedPatient.id}`}
+          documents={documentsByAdmission[selectedPatient.id] ?? []}
           bedNumber={selectedPatient.bed_number}
-          patientName={selectedPatient.full_name}
-          draft={currentDraft}
-          warnings={visibleWarnings}
-          fieldErrors={fieldErrors}
-          formError={formError}
-          formSuccess={formSuccess}
-          submitting={submitting}
-          lockedReason={orderLockedReason}
-          onChange={updateDraft}
-          onSubmit={() => void submitOrder()}
         />
-      </section>
-
-      {/* Clinical clearance + allergy conflict parity */}
-      <ClinicalClearancePanel
-        key={`clearance-${selectedPatient.id}`}
-        admissionId={selectedPatient.id}
-        bedNumber={selectedPatient.bed_number}
-        patientName={selectedPatient.full_name}
-        allergies={selectedPatient.allergies}
-        admittingDiagnosis={selectedPatient.admitting_diagnosis}
-        clinicallyClearedAt={selectedPatient.clinically_cleared_at}
-        activeDrugNames={activeOrders.map((order) => order.drug_name)}
-      />
-
-      {/* 2. Active Orders List */}
-      <ActiveOrdersList
-        bedNumber={selectedPatient.bed_number}
-        orders={patientOrders}
-        activeCount={activeOrders.length}
-        stoppingId={stoppingId}
-        stopDialogOrderId={stopDialogOrderId}
-        onStopDialogChange={setStopDialogOrderId}
-        onConfirmStop={(id, label) => void handleStopOrder(id, label)}
-      />
-
-      {/* Doctor discharge readiness */}
-      <DischargeReadyPanel
-        key={`ready-${selectedPatient.id}`}
-        admissionId={selectedPatient.id}
-        bedNumber={selectedPatient.bed_number}
-        clinicallyClearedAt={selectedPatient.clinically_cleared_at}
-        dischargeReadyAt={selectedPatient.discharge_ready_at}
-        activeOrderCount={activeOrders.length}
-        withdrawReason={selectedPatient.withdraw_reason}
-      />
-
-      {/* 3. Family Safety Gate */}
-      <InstructionBuilder
-        key={`builder-${selectedPatient.id}`}
-        admissionId={selectedPatient.id}
-        bedNumber={selectedPatient.bed_number}
-        preferredLanguage={selectedPatient.language}
-        activeOrderCount={activeOrders.length}
-        demoMode={demoMode}
-        lockedReason={guideLockedReason}
-      />
-
-      {/* 4. Bedside QR Panel (scroll-clearance bottom target) */}
-      <div id="bottom-qr-card">
-        <QrBedsidePanel
-          key={`qr-${selectedPatient.id}`}
-          admissionId={selectedPatient.id}
-          bedNumber={selectedPatient.bed_number}
-          initialExpiresAt={activeLinks[selectedPatient.id] ?? null}
-          lockedReason={guideLockedReason}
-        />
-      </div>
-
-      <PatientDocumentsPanel
-        key={`docs-${selectedPatient.id}`}
-        documents={documentsByAdmission[selectedPatient.id] ?? []}
-        bedNumber={selectedPatient.bed_number}
-      />
+      ) : null}
 
       {/* Floating Bottom Bed Dock */}
       <FloatingBedDock

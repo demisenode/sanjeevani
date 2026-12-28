@@ -16,6 +16,7 @@ Sanjeevani uses the official `sarvamai` SDK (`^1.1.25`) **strictly server-side**
 | **Front-Desk Query Triage (Reception)** | `sarvam-prism` | `decisions.create` (`choice`, `noul`, `score`) | Returns calibrated category, clinical-referral probability, and urgency score as a draft suggestion on reception query tickets (no auto-submit) |
 | **Document Classify & Extract (Reception)** | `sarvam-vision-v1` (`docAi`) | Async `classify` + `extract` (`mode: "basic"`, `auto_orient: true`, `output_format: "json"`) | Suggests document category, extracts ID/metadata fields with confidence scores, and flags patient-name mismatches before manual reception verify |
 | **Voice Dictation & Intake (Reception)** | `dictate` (`POST /v2/dictate`) | `mode: "codemix"`, `style: { preset: "clean" }`, optional `output_rules` JSON (`or-IN` mapped for Odia) | Cleans spoken front-desk query notes and prefills new-patient admission drafts in one call (manual review required) |
+| **Semantic Search (Token Factory Embeddings)** | `embedding-gemma-2` (`POST /v2/embeddings`) | OpenAI-compatible Token Factory endpoint, Redis-cached vectors | Ranks front-desk reception queries semantically via cosine similarity (read-only helper; falls back to keyword search) |
 
 ## Supported Languages (11 Bulbul `-IN` Locales)
 

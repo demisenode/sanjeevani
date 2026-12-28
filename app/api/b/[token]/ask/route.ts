@@ -19,6 +19,7 @@ import {
 } from "@/lib/sarvam/client";
 import { getOrCreateTtsSignedUrl } from "@/lib/sarvam/tts-cache";
 import { MAX_AUDIO_BYTES, buildKeyterms, isAllowedAudioMime } from "@/lib/sarvam/order-extract";
+import { checkRateLimit } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const askTextSchema = z.object({
@@ -94,6 +95,15 @@ export async function POST(
     if (!originalText && !englishText) {
       return NextResponse.json({ error: "No speech or text detected." }, { status: 422 });
     }
+  }
+
+  // Fast Redis burst guard before calling Sarvam (DB hourly RPC limit still applies).
+  const burst = await checkRateLimit(`sanjeevani:rl:ask:${tokenHash}`, 15, 60);
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Too many questions sent quickly. Please wait a minute and try again." },
+      { status: 429 },
+    );
   }
 
   // Atomically enforce 10 questions/hour per bedside link AFTER cheap input validation
