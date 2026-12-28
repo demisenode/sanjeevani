@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import useSWR from "swr";
 import {
   AlertOctagon,
+  AudioLines,
   Loader2,
   Mic,
   Send,
@@ -14,6 +15,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { AudioAnswerPlayer } from "@/components/family/audio-answer-player";
+import { VoiceAssistantSheet } from "@/components/family/voice-assistant-sheet";
 import { PRANA_SPRING } from "@/components/motion-provider";
 import { useAudioRecorder } from "@/components/use-audio-recorder";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -87,6 +89,7 @@ interface FamilyBedsideViewProps {
   token: string;
   bedNumber: string;
   guides: FamilyApprovedGuide[];
+  initialCallOpen?: boolean;
 }
 
 const FIXED_PILL_ORDER: Array<{ code: SupportedLanguage; label: string }> = [
@@ -99,6 +102,7 @@ export function FamilyBedsideView({
   token,
   bedNumber,
   guides: initialGuides,
+  initialCallOpen = false,
 }: FamilyBedsideViewProps) {
   const [guides, setGuides] = useState<FamilyApprovedGuide[]>(initialGuides);
   const [selectedLang, setSelectedLang] = useState<SupportedLanguage>(
@@ -116,6 +120,7 @@ export function FamilyBedsideView({
   const [urgentBanner, setUrgentBanner] = useState<string | null>(null);
   const [escalatedNote, setEscalatedNote] = useState<string | null>(null);
   const [linkRevoked, setLinkRevoked] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(initialCallOpen);
 
   const { data: repliesData, mutate: mutateReplies } = useSWR<RepliesResponse>(
     linkRevoked ? null : `/api/b/${encodeURIComponent(token)}/replies`,
@@ -288,6 +293,17 @@ export function FamilyBedsideView({
             Urgent alert sent to the ward nurse right now. Please press the bedside call bell too.
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {!linkRevoked ? (
+        <Button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          className="h-14 w-full gap-2 rounded-full bg-primary text-base font-bold text-white shadow-sm"
+        >
+          <AudioLines className="h-5 w-5" aria-hidden="true" />
+          Talk to Care Assistant
+        </Button>
       ) : null}
 
       {!linkRevoked && guides.length > 0 && activeGuide ? (
@@ -487,6 +503,17 @@ export function FamilyBedsideView({
           </CardContent>
         </Card>
       ) : null}
+
+      <VoiceAssistantSheet
+        open={assistantOpen && !linkRevoked}
+        onOpenChange={setAssistantOpen}
+        token={token}
+        bedNumber={bedNumber}
+        language={activeLanguage}
+        onTurnComplete={() => {
+          void mutateReplies();
+        }}
+      />
 
       {/* Soft scroll-fade scrim + fixed bottom Ask bar */}
       <div className="dock-scrim" aria-hidden="true" />
