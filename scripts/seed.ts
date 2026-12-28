@@ -245,6 +245,175 @@ async function main() {
   console.log(
     `Upserted ${STAFF_SEED.length} staff profiles, ${PATIENT_SEED.length} patients, and active demo stays.`,
   );
+
+  // Seed diverse front-desk reception queries (idempotent by exact note text).
+  const receptionistId = userIdByEmail.get("receptionist@sanjeevani.demo") ?? doctorId;
+  if (receptionistId) {
+    const { data: activeAdmissions } = await admin
+      .from("admissions")
+      .select("id, ward_beds!inner(label)")
+      .eq("status", "admitted")
+      .limit(5);
+
+    const admIdByBed = new Map<string, string>();
+    for (const adm of activeAdmissions ?? []) {
+      const wb = adm.ward_beds as unknown as { label?: string } | { label?: string }[];
+      const label = Array.isArray(wb) ? wb[0]?.label : wb?.label;
+      if (label) admIdByBed.set(label, adm.id);
+    }
+
+    const nowIso = new Date().toISOString();
+    const QUERY_SEED: ReadonlyArray<{
+      bed?: string;
+      category: string;
+      status: "open" | "resolved" | "referred_clinical";
+      note: string;
+      caller_name: string;
+      caller_phone: string;
+      outcome_note?: string;
+    }> = [
+      {
+        bed: "101",
+        category: "billing",
+        status: "open",
+        note: "Family asking for itemized hospital bill breakdown and GST invoice for insurance claim reimbursement.",
+        caller_name: "Ramesh Devi",
+        caller_phone: "+91-90000-01101",
+      },
+      {
+        bed: "102",
+        category: "billing",
+        status: "open",
+        note: "Cashless TPA pre-authorization approval pending from Star Health desk; attendant requesting status update.",
+        caller_name: "Meena Subramanian",
+        caller_phone: "+91-90000-01102",
+      },
+      {
+        bed: "103",
+        category: "documents",
+        status: "open",
+        note: "Attendant needs to re-upload clear front and back Aadhaar card scan because previous photo was blurred.",
+        caller_name: "Rina Banerjee",
+        caller_phone: "+91-90000-01103",
+      },
+      {
+        bed: "104",
+        category: "documents",
+        status: "resolved",
+        note: "Requested printed copy of morning CBC and electrolyte lab report for visiting relative.",
+        caller_name: "Suresh Reddy",
+        caller_phone: "+91-90000-01104",
+        outcome_note: "Printed and handed over to attendant at front desk after ID verification.",
+      },
+      {
+        bed: "105",
+        category: "discharge",
+        status: "open",
+        note: "Asking when discharge summary and ambulance transfer can be arranged for tomorrow morning.",
+        caller_name: "Neha Verma",
+        caller_phone: "+91-90000-01105",
+      },
+      {
+        bed: "102",
+        category: "discharge",
+        status: "resolved",
+        note: "Caller asked whether discharge pharmacy medicines can be picked up from the ground floor counter.",
+        caller_name: "Meena Subramanian",
+        caller_phone: "+91-90000-01102",
+        outcome_note: "Confirmed discharge counter timings (8 AM–9 PM) and directions.",
+      },
+      {
+        category: "admission",
+        status: "open",
+        note: "Walk-in inquiry asking about semi-private room availability and deposit amount for planned admission next week.",
+        caller_name: "Vikram Joshi",
+        caller_phone: "+91-90000-02201",
+      },
+      {
+        category: "appointment",
+        status: "open",
+        note: "Former patient wants to book a follow-up cardiology OPD slot on Thursday morning after discharge.",
+        caller_name: "Sunita Rao",
+        caller_phone: "+91-90000-02202",
+      },
+      {
+        category: "appointment",
+        status: "resolved",
+        note: "Asked for Dr. Meera Kulkarni's evening consultation timings and token booking number.",
+        caller_name: "Anil Gupta",
+        caller_phone: "+91-90000-02203",
+        outcome_note: "Shared OPD hours (4–7 PM Mon–Sat) and booked slot.",
+      },
+      {
+        category: "general",
+        status: "open",
+        note: "Visitor asking about evening ICU visiting hours, pass rules, and overnight attendant parking.",
+        caller_name: "Pooja Mehta",
+        caller_phone: "+91-90000-02204",
+      },
+      {
+        category: "general",
+        status: "resolved",
+        note: "Requested wheelchair escort from basement parking entrance to Ward 1.",
+        caller_name: "Harish Nair",
+        caller_phone: "+91-90000-02205",
+        outcome_note: "Dispatched ward attendant with wheelchair to basement lift.",
+      },
+      {
+        bed: "101",
+        category: "other",
+        status: "open",
+        note: "Lost blue spectacle case near reception waiting sofa; please call if found.",
+        caller_name: "Ramesh Devi",
+        caller_phone: "+91-90000-01101",
+      },
+      {
+        bed: "104",
+        category: "general",
+        status: "referred_clinical",
+        note: "Family reports patient feels dizzy when sitting up and asks if IV drip speed should be slowed.",
+        caller_name: "Suresh Reddy",
+        caller_phone: "+91-90000-01104",
+        outcome_note: "Referred immediately to ward nurse desk for bedside check; no clinical advice given at reception.",
+      },
+      {
+        bed: "105",
+        category: "discharge",
+        status: "referred_clinical",
+        note: "Attendant worried because patient had a mild cough and fever spike before planned discharge tomorrow.",
+        caller_name: "Neha Verma",
+        caller_phone: "+91-90000-01105",
+        outcome_note: "Referred to duty doctor and nurse team to review readiness before discharge.",
+      },
+    ];
+
+    const { data: existingQueries } = await admin
+      .from("reception_queries")
+      .select("note");
+    const existingNotes = new Set((existingQueries ?? []).map((row) => row.note));
+    const toInsert = QUERY_SEED.filter((q) => !existingNotes.has(q.note)).map((q) => ({
+      admission_id: q.bed ? (admIdByBed.get(q.bed) ?? null) : null,
+      category: q.category,
+      status: q.status,
+      note: q.note,
+      caller_name: q.caller_name,
+      caller_phone: q.caller_phone,
+      outcome_note: q.outcome_note ?? null,
+      created_by: receptionistId,
+      resolved_by: q.status === "resolved" ? receptionistId : null,
+      resolved_at: q.status === "resolved" ? nowIso : null,
+      referred_by: q.status === "referred_clinical" ? receptionistId : null,
+      referred_at: q.status === "referred_clinical" ? nowIso : null,
+    }));
+
+    if (toInsert.length > 0) {
+      const { error: qErr } = await admin.from("reception_queries").insert(toInsert);
+      if (qErr) throw qErr;
+    }
+    console.log(
+      `Seeded ${toInsert.length} new reception queries (${QUERY_SEED.length - toInsert.length} already existed).`,
+    );
+  }
 }
 
 main().catch((err) => {
