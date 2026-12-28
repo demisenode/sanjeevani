@@ -18,6 +18,7 @@ import {
   PauseCircle,
   Pill,
   Radio,
+  ShieldCheck,
   WifiOff,
 } from "lucide-react";
 import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
@@ -35,6 +36,7 @@ import {
   NurseQuestionsInbox,
   type InboxQuestion,
 } from "@/components/nurse-questions-inbox";
+import { SectionTabs } from "@/components/section-tabs";
 import { useRealtimeStatus } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -401,6 +403,7 @@ export function NurseWorkspace({
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [section, setSection] = useState<"doses" | "notes" | "questions" | "clearance">("doses");
   const [vitalsSheetOpen, setVitalsSheetOpen] = useState(false);
   const [inboxSheetOpen, setInboxSheetOpen] = useState(false);
 
@@ -710,6 +713,39 @@ export function NurseWorkspace({
             </Button>
           </div>
 
+          <SectionTabs
+            ariaLabel="Nurse bed sections"
+            value={section}
+            onValueChange={setSection}
+            items={[
+              {
+                value: "doses",
+                label: "Doses",
+                icon: Pill,
+                count: upcomingDoses.length,
+              },
+              {
+                value: "notes",
+                label: "Vitals & Notes",
+                icon: Activity,
+              },
+              {
+                value: "questions",
+                label: "Family Questions",
+                icon: MessageSquare,
+                count: totalOpenQuestions,
+                alert: questions.some((q) => q.status === "open" && q.urgent),
+              },
+              {
+                value: "clearance",
+                label: "Clearance & Docs",
+                icon: ShieldCheck,
+                count: (documentsByAdmission[focusedPatient.id] ?? []).length,
+              },
+            ]}
+          />
+
+          {section === "doses" ? (
           <Card className={cn(focusedPatient.allergies.length > 0 && "paper-card-urgent")}>
             <CardHeader>
               <div
@@ -859,35 +895,39 @@ export function NurseWorkspace({
               ) : null}
             </CardContent>
           </Card>
+          ) : null}
 
-          {/* Shared clinical clearance + allergy conflict banner */}
-          <ClinicalClearancePanel
-            key={`clearance-${focusedPatient.id}`}
-            admissionId={focusedPatient.id}
-            bedNumber={focusedPatient.bed_number}
-            patientName={focusedPatient.full_name}
-            allergies={focusedPatient.allergies}
-            admittingDiagnosis={focusedPatient.admitting_diagnosis}
-            clinicallyClearedAt={focusedPatient.clinically_cleared_at}
-            activeDrugNames={activeDrugNamesByAdmission[focusedPatient.id] ?? []}
-          />
-
-          <PatientDocumentsPanel
-            key={`docs-${focusedPatient.id}`}
-            documents={documentsByAdmission[focusedPatient.id] ?? []}
-            bedNumber={focusedPatient.bed_number}
-          />
-
-          {/* Desktop inline Vitals & Inbox (>1024px) */}
-          {focusedPatientSummary ? (
-            <div className="hidden space-y-5 lg:block">
-              <NurseClinicalNotes
-                key={`notes-desktop-${focusedPatientSummary.id}`}
-                patient={focusedPatientSummary}
-                notes={clinicalNotesByPatient[focusedPatientSummary.id] ?? null}
+          {section === "clearance" ? (
+            <div className="space-y-5">
+              <ClinicalClearancePanel
+                key={`clearance-${focusedPatient.id}`}
+                admissionId={focusedPatient.id}
+                bedNumber={focusedPatient.bed_number}
+                patientName={focusedPatient.full_name}
+                allergies={focusedPatient.allergies}
+                admittingDiagnosis={focusedPatient.admitting_diagnosis}
+                clinicallyClearedAt={focusedPatient.clinically_cleared_at}
+                activeDrugNames={activeDrugNamesByAdmission[focusedPatient.id] ?? []}
               />
-              <NurseQuestionsInbox questions={questions} />
+
+              <PatientDocumentsPanel
+                key={`docs-${focusedPatient.id}`}
+                documents={documentsByAdmission[focusedPatient.id] ?? []}
+                bedNumber={focusedPatient.bed_number}
+              />
             </div>
+          ) : null}
+
+          {section === "notes" && focusedPatientSummary ? (
+            <NurseClinicalNotes
+              key={`notes-section-${focusedPatientSummary.id}`}
+              patient={focusedPatientSummary}
+              notes={clinicalNotesByPatient[focusedPatientSummary.id] ?? null}
+            />
+          ) : null}
+
+          {section === "questions" ? (
+            <NurseQuestionsInbox questions={questions} />
           ) : null}
 
           {/* Narrow viewport (<=1024px) Slide-up Bottom Sheets */}

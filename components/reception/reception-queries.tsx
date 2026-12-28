@@ -3,8 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
+import { CheckCircle2, Loader2, MessageSquare, MessageSquarePlus, Pencil, Send, Sparkles, Stethoscope, X } from "lucide-react";
 import { DictateButton } from "@/components/reception/dictate-button";
+import { SectionTabs } from "@/components/section-tabs";
 import { useRealtimeRefresh } from "@/components/use-realtime-refresh";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +97,10 @@ export function ReceptionQueries({
   const triageReqIdRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | QueryStatus>("all");
+  const [section, setSection] = useState<"queue" | "new">("queue");
   const [search, setSearch] = useState("");
+  const [semanticIds, setSemanticIds] = useState<string[] | null>(null);
+  const [semanticLoading, setSemanticLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCategory, setEditCategory] = useState<QueryCategory>("general");
@@ -113,8 +117,9 @@ export function ReceptionQueries({
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return queries.filter((row) => {
+    const base = queries.filter((row) => {
       if (statusFilter !== "all" && row.status !== statusFilter) return false;
+      if (semanticIds) return semanticIds.includes(row.id);
       if (!query) return true;
       return (
         row.note.toLowerCase().includes(query) ||
@@ -124,7 +129,47 @@ export function ReceptionQueries({
         row.assignee_name?.toLowerCase().includes(query)
       );
     });
-  }, [queries, statusFilter, search]);
+    if (!semanticIds) return base;
+    const rank = new Map(semanticIds.map((id, idx) => [id, idx]));
+    return base.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+  }, [queries, statusFilter, search, semanticIds]);
+
+  async function runSemanticSearch() {
+    const q = search.trim();
+    if (q.length < 2) {
+      toast.error("Enter at least 2 characters for semantic search.");
+      return;
+    }
+    setSemanticLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/reception/queries/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: q, limit: 15 }),
+      });
+      const payload = (await response.json()) as {
+        matches?: { id: string; score: number }[];
+        error?: string;
+      };
+      if (!response.ok || !payload.matches) {
+        const msg = payload.error ?? "Semantic search unavailable. Use keyword search instead.";
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      setSemanticIds(payload.matches.map((m) => m.id));
+      toast.success(
+        `Found ${payload.matches.length} semantic match${payload.matches.length === 1 ? "" : "es"} via Sarvam Embeddings.`,
+      );
+    } catch {
+      const msg = "Network error during semantic search.";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setSemanticLoading(false);
+    }
+  }
 
   async function runTriageSuggestion() {
     setTriageError(null);
@@ -324,6 +369,26 @@ export function ReceptionQueries({
         </p>
       </div>
 
+      <SectionTabs
+        ariaLabel="Reception query sections"
+        value={section}
+        onValueChange={setSection}
+        items={[
+          {
+            value: "queue",
+            label: "Queue",
+            icon: MessageSquare,
+            count: queries.filter((q) => q.status === "open").length,
+          },
+          {
+            value: "new",
+            label: "New query",
+            icon: MessageSquarePlus,
+          },
+        ]}
+      />
+
+      {section === "new" ? (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -531,7 +596,10 @@ export function ReceptionQueries({
           </div>
         </CardContent>
       </Card>
+      ) : null}
 
+      {section === "queue" ? (
+      <>
       <div className="flex flex-col gap-2 sm:flex-row">
         <select
           aria-label="Filter by status"
@@ -549,9 +617,37 @@ export function ReceptionQueries({
         <Input
           aria-label="Search queries"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            if (semanticIds) setSemanticIds(null);
+          }}
           placeholder="Search note, caller, patient, assignee"
         />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={semanticLoading || search.trim().length < 2}
+          onClick={() => void runSemanticSearch()}
+          className="min-h-[48px] shrink-0"
+        >
+          {semanticLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
+          )}
+          {semanticLoading ? "Searching…" : "Smart search"}
+        </Button>
+        {semanticIds ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setSemanticIds(null)}
+            className="min-h-[48px] shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Clear AI rank
+          </Button>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (
@@ -818,6 +914,8 @@ export function ReceptionQueries({
           })}
         </ul>
       )}
+      </>
+      ) : null}
     </div>
   );
 }

@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { AlertDialog } from "radix-ui";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { CheckCircle2, Copy, ExternalLink, Loader2, QrCode, ShieldOff } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Loader2, Mail, QrCode, ShieldOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { formatDateTimeIST } from "@/lib/orders";
 
 interface QrBedsidePanelProps {
@@ -34,6 +35,8 @@ export function QrBedsidePanel({
   const [url, setUrl] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(initialExpiresAt);
   const [copied, setCopied] = useState(false);
+  const [emailTo, setEmailTo] = useState("");
+  const [emailing, setEmailing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,6 +119,47 @@ export function QrBedsidePanel({
     } catch {
       setCopied(false);
       toast.error("Could not copy link. Copy it manually from the box.");
+    }
+  }
+
+  async function sendEmailLink() {
+    if (!url) return;
+    const trimmed = emailTo.trim();
+    if (!trimmed) {
+      toast.error("Enter a family email address first.");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+    setEmailing(true);
+    try {
+      const response = await fetch("/api/bedside-links/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          admissionId,
+          email: trimmed,
+          bedsideUrl: url,
+          expiresAt,
+        }),
+      });
+      const payload = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !payload.ok) {
+        const msg = payload.error ?? "Could not send bedside link email.";
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      setEmailTo("");
+      const msg = `Care guide link emailed to ${trimmed} (no diagnosis, full name, or UHID included).`;
+      setMessage(msg);
+      toast.success(msg);
+    } catch {
+      const msg = "Network error while sending email.";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setEmailing(false);
     }
   }
 
@@ -317,6 +361,37 @@ export function QrBedsidePanel({
                   </a>
                 </Button>
               </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendEmailLink();
+                }}
+                className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center"
+              >
+                <Input
+                  type="email"
+                  value={emailTo}
+                  onChange={(e) => setEmailTo(e.target.value)}
+                  placeholder="Family email (omits name/diagnosis/UHID)"
+                  aria-label="Family email address"
+                  className="min-h-11 bg-surface"
+                  autoComplete="email"
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  size="sm"
+                  disabled={emailing || !emailTo.trim()}
+                  className="min-h-11 shrink-0 bg-surface"
+                >
+                  {emailing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {emailing ? "Sending..." : "Email link"}
+                </Button>
+              </form>
             </div>
           </div>
         ) : null}
