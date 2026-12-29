@@ -34,7 +34,7 @@ export async function sendBedsideLinkEmail(
 ): Promise<SendEmailResult> {
   const resend = getResendClient();
   const from =
-    process.env.RESEND_FROM_EMAIL?.trim() || "Sanjeevani <onboarding@resend.dev>";
+    process.env.RESEND_FROM_EMAIL?.trim() || "Sanjeevani <sanjeevani@madratprana.in>";
 
   const expiryLine = input.expiresAtIso
     ? `<p style="color:#52525b;font-size:14px;">Link valid until: ${escapeHtml(input.expiresAtIso)}</p>`

@@ -13,7 +13,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Realtime-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%C2%B7%20Translate%20%C2%B7%20TTS%20%C2%B7%20LLM-0F3D6E?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-STT%20%C2%B7%20Translate%20%C2%B7%20TTS%20%C2%B7%20LLM%20%C2%B7%20DocAI%20%C2%B7%20Prism%20%C2%B7%20Dictate%20%C2%B7%20Embeddings-0F3D6E?style=flat-square)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![CI](https://github.com/demisenode/sanjeevani/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
@@ -55,6 +55,11 @@ In busy Indian hospital wards, medication instructions often break down between 
 
 ## Demo Videos
 
+### Full App Demo (`57s` · `16:9` landscape · Sarvam `bulbul:v4-pro`)
+Complete end-to-end showcase across all 6 roles (Reception, Doctor, Dispensary, Nurse, Admin, and live Family QR `/b/[token]`) with single-state Safety Gate verification and expressive Sarvam `bulbul:v4-pro` narration.
+
+https://github.com/user-attachments/assets/488313f0-563d-4b38-86a5-df1015fcd09c
+
 ### Detailed Demo (`95s` · `16:9` landscape)
 Full end-to-end walkthrough: voice order, safety gate block & pass, realtime sync, family QR, language switch, and danger-word escalation.
 
@@ -81,10 +86,12 @@ flowchart LR
 
 | Role | Route | What they do |
 | --- | --- | --- |
-| **Doctor** | `/doctor` | View ward beds, create/confirm medication orders, stop orders, approve safety-checked bedside guides, generate QR |
+| **Doctor** | `/doctor` | View ward beds, dictate/type/confirm medication orders, stop orders, set discharge readiness, approve safety-checked bedside guides, generate & share QR |
 | **Dispensary** | `/dispensary` | Search pending orders by bed or UHID, record collector name, mark dispensed |
-| **Nurse** | `/nurse` | Monitor 5-bed ward grid, track due & overdue doses (>30 min), confirm bed + name, record `given` / `held` / `missed`, reply to family questions |
-| **Family** | `/b/[token]` | No login required. Large audio player, today's schedule, approved languages, ask a question, instant nurse escalation for danger words |
+| **Nurse** | `/nurse` | Monitor ward grid with persistent bed dock, track due & overdue doses (>30 min), record `given` / `held` / `missed`, reply to family questions, use read-only **Sarvam Cowork** shift copilot drawer |
+| **Receptionist** | `/reception` | Manage stays/admissions (`/reception/patients`), bed transfers, discharge execution, upload & verify patient documents (`/reception/documents`) with draft-only DocAI extraction, and triage/search standalone front-desk queries (`/reception/queries`) |
+| **Admin** | `/admin` | Manage staff accounts & password resets (`/admin/staff`), ward beds (`/admin/beds`), bedside link revocation, analytics, and audit logs (`/admin/audit`) |
+| **Family** | `/b/[token]` | No login required. Large `0.85x` audio player, today's schedule, 11 languages, two-way **Talk to Care Assistant** voice loop, active-stay check-in prompts, instant nurse escalation for danger words |
 
 ---
 
@@ -119,15 +126,21 @@ flowchart LR
 
 ## Tech Stack
 
-- **Frontend:** Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript (strict), Tailwind CSS v4, shadcn-style UI (`cva`, `radix-ui`, `lucide-react`)
-- **Backend & Data:** Supabase (Postgres with RLS, Auth, Realtime, private Storage bucket `bedside-audio`)
-- **AI (Sarvam AI via `sarvamai`):**
-  - `saaras:v4` — speech-to-text dictation & family questions
-  - `sarvam-105b` — structured order extraction
-  - `mayura:v1` — free-text advice translation
+- **Frontend:** Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript (strict), Tailwind CSS v4, shadcn-style UI (`cva`, `radix-ui`, `lucide-react`), Motion
+- **Backend & Data:** Supabase (Postgres with RLS, Auth, Realtime, private Storage buckets for `bedside-audio` and patient documents)
+- **Caching & Notifications (Optional):** Upstash Redis HTTP (read caching & rate limiting), Resend (email notifications for bedside links)
+- **AI (Sarvam AI via `sarvamai` `^1.1.25`):**
+  - `saaras:v4` — speech-to-text dictation & family questions (`codemix`, `transcribe`, `translate`)
+  - `sarvam-105b` — structured draft medication order extraction
+  - `mayura:v1` — free-text bedside advice & nurse reply translation
   - `sarvam-translate:v1` — formal safety-gate back-translation to English
-  - `bulbul:v4-flash` — calm bedside audio synthesis
-  - `sarvam-105b-conversations` — family question triage (points to approved lines only)
+  - `bulbul:v4-flash` — calm `0.85x` bedside audio synthesis (SHA-256 cached in private Storage)
+  - `sarvam-105b-conversations` — family question triage (points to approved lines only or escalates)
+  - `sarvam-prism` (`decisions`) — draft-only category, clinical-referral, and urgency triage for front-desk reception queries
+  - `sarvam-vision-v1` (`docAi`) — async document classify & extract with confidence scores for manual reception verification
+  - `dictate` — voice dictation & structured draft intake for reception queries and new admissions
+  - `embeddinggemma-2` — 768-dim semantic search across front-desk reception queries (with keyword fallback)
+  - **Sarvam Cowork (MCP)** — read-only nurse shift copilot drawer and hosted read-only MCP endpoint
 - **Validation & Hosting:** Zod v4, `qrcode.react`, Vercel
 
 ---
@@ -168,7 +181,9 @@ Fill in the values listed in [Environment Variables](#environment-variables).
 
 Database migrations are kept private outside this repository. Apply your Supabase schema, RLS policies, triggers, and RPCs to your linked project before seeding.
 
-### 4. Seed demo accounts & patients
+### 4. Seed demo accounts, patients & queries
+
+Idempotently creates 5 demo staff accounts, ward beds, invented patients/stays, sample orders, and 14 demo reception queries:
 
 ```bash
 npm run seed
@@ -200,6 +215,10 @@ Open [http://localhost:3000](http://localhost:3000).
 | `SARVAM_API_KEY` | Server only | Sarvam AI subscription key |
 | `NEXT_PUBLIC_APP_URL` | Public | Canonical app URL (e.g. `http://localhost:3000` or Vercel URL) |
 | `NEXT_PUBLIC_DEMO_MODE` | Public | Set to `1` to enable hackathon demo helpers |
+| `UPSTASH_REDIS_REST_URL` | Server only (optional) | Upstash Redis REST URL for read caching & rate limiting |
+| `UPSTASH_REDIS_REST_TOKEN` | Server only (optional) | Upstash Redis REST token |
+| `RESEND_API_KEY` | Server only (optional) | Resend API key for bedside-link email notifications |
+| `RESEND_FROM_EMAIL` | Server only (optional) | Sender address (defaults to `Sanjeevani <sanjeevani@madratprana.in>`) |
 | `SEED_PASSWORD` | Script only | Optional password override for `npm run seed` |
 
 ---
@@ -214,6 +233,9 @@ All seeded accounts and patients are **invented demo data**.
 | Nurse | `nurse@sanjeevani.demo` | `/nurse` |
 | Dispensary | `dispensary@sanjeevani.demo` | `/dispensary` |
 | Receptionist | `receptionist@sanjeevani.demo` | `/reception` |
+| Admin | `admin@sanjeevani.demo` | `/admin` |
+
+> Demo password is shared privately in the hackathon submission form (not committed to this public repo).
 
 Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (bn-IN), `104` (te-IN), `105` (hi-IN).
 
@@ -230,13 +252,14 @@ Default demo beds: `101` (hi-IN), `102` (ta-IN, allergy: `Penicillin`), `103` (b
 ## Scripts & Testing
 
 ```bash
-npm run dev         # Start local development server
-npm run typecheck   # Run TypeScript compiler check
-npm run lint        # Run ESLint
-npm test            # Run unit tests (node --import tsx --test; 86 tests passing)
-npm run build       # Production build
-npm run seed        # Idempotent Supabase seed
-npm run smoke       # Live check of Sarvam STT, Translate, TTS, Chat & Storage
+npm run dev                 # Start local development server
+npm run typecheck           # Run TypeScript compiler check
+npm run lint                # Run ESLint
+npm test                    # Run unit tests (node --import tsx --test; 111 tests passing across 16 files)
+npm run build               # Production build
+npm run seed                # Idempotent Supabase seed
+npm run smoke               # Live check of Sarvam STT, Translate, TTS, Chat & Storage
+npm run cleanup:documents   # Clean up orphaned patient document uploads
 ```
 
 ### Code review
@@ -259,7 +282,7 @@ preview builds fail during prerender with a Zod invalid_type error from `lib/env
 - [x] **Day 2 (Dec 26):** Order form (`create_order`), allergy & duplicate warnings, dispensary handover, nurse dose recording, Realtime sync (2-device QA verified)
 - [x] **Day 3 (Dec 27):** Voice dictation, order extraction, fixed templates, safety gate, back-translation, TTS caching, publish flow
 - [x] **Day 4 (Dec 28):** QR generation, public `/b/[token]` guide, family questions, danger-word escalation, nurse reply (phone QA verified)
-- [ ] **Day 5 (Dec 29):** Demo video, native-speaker template review, final submission
+- [x] **Day 5 (Dec 29):** Reception module (admissions, documents, queries, DocAI/Prism/Dictate/Embeddings), Admin dashboard & audit logs, Nurse Cowork shift copilot & read-only MCP endpoint, two-way family voice loop, Upstash Redis caching, Resend email notifications, demo video, final submission
 
 ---
 
