@@ -299,23 +299,27 @@ export async function chatCompletionJson<T>(input: {
     schema: Record<string, unknown>;
   };
   maxTokens?: number;
+  feature?: string;
 }): Promise<T> {
   const sarvam = getClient();
-  const response = await withAiTelemetry("sarvam-105b-conversations", "note_feedback", () =>
-    withSarvamRetry(() =>
-      sarvam.chat.completionsV2({
-        model: "sarvam-105b-conversations",
-        messages: [
-          { role: "system", content: input.systemPrompt },
-          { role: "user", content: input.userPrompt },
-        ],
-        max_tokens: input.maxTokens ?? 512,
-        response_format: {
-          type: "json_schema",
-          json_schema: input.jsonSchema,
-        },
-      }),
-    ),
+  const response = await withAiTelemetry(
+    "sarvam-105b-conversations",
+    input.feature ?? "note_feedback",
+    () =>
+      withSarvamRetry(() =>
+        sarvam.chat.completionsV2({
+          model: "sarvam-105b-conversations",
+          messages: [
+            { role: "system", content: input.systemPrompt },
+            { role: "user", content: input.userPrompt },
+          ],
+          max_tokens: input.maxTokens ?? 512,
+          response_format: {
+            type: "json_schema",
+            json_schema: input.jsonSchema,
+          },
+        }),
+      ),
   );
 
   const content = response.choices?.[0]?.message?.content;

@@ -7,6 +7,7 @@ import { createSupabaseServerClient, getStaffSession } from "@/lib/supabase/serv
 export default async function DispensaryPage() {
   const session = await getStaffSession();
   if (!session) redirect("/login");
+  if (session.mustResetPassword) redirect("/reset-password");
   if (session.role !== "dispensary") redirect(roleHomePath(session.role));
 
   const supabase = await createSupabaseServerClient();

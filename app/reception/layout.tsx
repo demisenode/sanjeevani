@@ -7,6 +7,7 @@ import { getStaffSession } from "@/lib/supabase/server";
 export default async function ReceptionLayout({ children }: { children: React.ReactNode }) {
   const session = await getStaffSession();
   if (!session) redirect("/login");
+  if (session.mustResetPassword) redirect("/reset-password");
   if (session.role !== "receptionist") redirect(roleHomePath(session.role));
 
   return (

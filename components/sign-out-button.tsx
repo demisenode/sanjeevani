@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function handleSignOut() {
@@ -16,13 +14,13 @@ export function SignOutButton() {
     let navigating = false;
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) {
         toast.error(error.message || "Could not sign out. Try again.");
         return;
       }
       navigating = true;
-      router.replace("/login");
+      window.location.replace("/login");
     } catch {
       toast.error("Network error while signing out. Try again.");
     } finally {

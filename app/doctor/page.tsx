@@ -29,6 +29,7 @@ export default async function DoctorPage({
 }) {
   const session = await getStaffSession();
   if (!session) redirect("/login");
+  if (session.mustResetPassword) redirect("/reset-password");
   if (session.role !== "doctor") redirect(roleHomePath(session.role));
 
   const showSmokeCheck = (await searchParams).smoke === "1";
