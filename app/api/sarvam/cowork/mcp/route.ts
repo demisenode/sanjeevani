@@ -4,7 +4,7 @@ import {
   COWORK_MCP_TOOLS,
   clampWindowDays,
   mcpRequestSchema,
-  verifyBearerToken,
+  verifyMcpRequestAuth,
 } from "@/lib/sarvam/cowork-mcp";
 import { recordAiUsageEvent } from "@/lib/sarvam/telemetry";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!verifyBearerToken(request.headers.get("authorization"), expectedToken)) {
+  if (!verifyMcpRequestAuth(request.headers, expectedToken)) {
     return NextResponse.json(
       { error: "Unauthorized MCP request." },
       { status: 401, headers: NO_STORE },
@@ -81,7 +81,11 @@ export async function POST(request: Request) {
     });
   }
 
-  if (method === "notifications/initialized" || method === "ping") {
+  if (method === "notifications/initialized") {
+    return new Response(null, { status: 202, headers: NO_STORE });
+  }
+
+  if (method === "ping") {
     return rpcOk(id, {});
   }
 

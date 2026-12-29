@@ -1,14 +1,28 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
-export function verifyBearerToken(authHeader: string | null, expectedToken: string): boolean {
-  if (!authHeader || !expectedToken) return false;
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-  if (!match?.[1]) return false;
-  const provided = Buffer.from(match[1], "utf8");
+function timingSafeMatch(raw: string | null, expectedToken: string): boolean {
+  if (!raw || !expectedToken) return false;
+  const provided = Buffer.from(raw.trim(), "utf8");
   const expected = Buffer.from(expectedToken, "utf8");
   if (provided.length !== expected.length) return false;
   return timingSafeEqual(provided, expected);
+}
+
+export function verifyBearerToken(authHeader: string | null, expectedToken: string): boolean {
+  if (!authHeader || !expectedToken) return false;
+  const trimmed = authHeader.trim();
+  const match = /^Bearer\s+(.+)$/i.exec(trimmed);
+  return timingSafeMatch(match?.[1] ?? trimmed, expectedToken);
+}
+
+export function verifyMcpRequestAuth(headers: Headers, expectedToken: string): boolean {
+  if (!expectedToken) return false;
+  return (
+    verifyBearerToken(headers.get("authorization"), expectedToken) ||
+    timingSafeMatch(headers.get("x-api-key"), expectedToken) ||
+    timingSafeMatch(headers.get("api-key"), expectedToken)
+  );
 }
 
 export interface McpToolDefinition {

@@ -5,14 +5,28 @@ import {
   clampWindowDays,
   mcpRequestSchema,
   verifyBearerToken,
+  verifyMcpRequestAuth,
 } from "@/lib/sarvam/cowork-mcp";
 
 describe("Hosted Cowork MCP connector", () => {
-  it("verifies bearer tokens strictly", () => {
+  it("verifies bearer tokens and API key headers strictly", () => {
     assert.equal(verifyBearerToken("Bearer secret-tok", "secret-tok"), true);
+    assert.equal(verifyBearerToken("secret-tok", "secret-tok"), true);
     assert.equal(verifyBearerToken("Bearer wrong-tok", "secret-tok"), false);
     assert.equal(verifyBearerToken("Basic secret-tok", "secret-tok"), false);
     assert.equal(verifyBearerToken(null, "secret-tok"), false);
+    assert.equal(
+      verifyMcpRequestAuth(new Headers({ "x-api-key": "secret-tok" }), "secret-tok"),
+      true,
+    );
+    assert.equal(
+      verifyMcpRequestAuth(new Headers({ "api-key": "secret-tok" }), "secret-tok"),
+      true,
+    );
+    assert.equal(
+      verifyMcpRequestAuth(new Headers({ "x-api-key": "wrong" }), "secret-tok"),
+      false,
+    );
   });
 
   it("exposes 4 read-only aggregate zero-PII tools", () => {
