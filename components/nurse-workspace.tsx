@@ -17,9 +17,11 @@ import {
   Pill,
   Radio,
   ShieldCheck,
+  Sparkles,
   WifiOff,
 } from "lucide-react";
 import { ClinicalClearancePanel } from "@/components/clinical-clearance-panel";
+import { NurseCoworkDrawer } from "@/components/nurse-cowork-drawer";
 import {
   FloatingBedDock,
   type DockBedItem,
@@ -439,6 +441,7 @@ export function NurseWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [section, setSection] = useState<"doses" | "notes" | "questions" | "clearance">("doses");
+  const [coworkOpen, setCoworkOpen] = useState(false);
   const [vitalsSheetOpen, setVitalsSheetOpen] = useState(false);
   const [inboxSheetOpen, setInboxSheetOpen] = useState(false);
   const leftHand = useSyncExternalStore(
@@ -692,6 +695,15 @@ export function NurseWorkspace({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCoworkOpen(true)}
+            className="min-h-[40px] border-primary/40 bg-primary-soft text-brand hover:bg-primary-soft/80"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Ask Cowork
+          </Button>
           <TotalOverdueBadge doses={doses} />
           {realtimeStatus === "connected" ? (
             <Badge variant="given" className="px-3 py-1.5">
@@ -1042,6 +1054,15 @@ export function NurseWorkspace({
           ) : null}
         </div>
       )}
+
+      <NurseCoworkDrawer
+        open={coworkOpen}
+        onOpenChange={setCoworkOpen}
+        onJumpToPatient={(admissionId, targetSection) => {
+          openBed(admissionId);
+          setSection(targetSection);
+        }}
+      />
 
       <FloatingBedDock
         beds={dockBeds}
