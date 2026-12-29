@@ -9,10 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function FamilyBedsidePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ call?: string }>;
 }) {
   const { token } = await params;
+  const resolvedSearchParams = await searchParams;
+  const initialCallOpen = resolvedSearchParams.call === "1";
   const admin = createSupabaseAdminClient();
   const linkResult = await resolveActiveBedsideLink(admin, token);
 
@@ -57,6 +61,7 @@ export default async function FamilyBedsidePage({
         token={token}
         bedNumber={linkResult.admission.bed_label || "—"}
         guides={guides}
+        initialCallOpen={initialCallOpen}
       />
     </div>
   );
